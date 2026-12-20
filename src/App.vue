@@ -11,27 +11,26 @@ import {
   PenLine,
   Plus,
   Search,
+  Settings,
   Trash2,
   X,
 } from 'lucide-vue-next'
 import MarkdownEditor from './components/MarkdownEditor.vue'
 import CommandPalette from './components/CommandPalette.vue'
-import { STATUS_OPTIONS, THEME_OPTIONS, useNotes } from './store/useNotes'
+import SettingsModal from './components/SettingsModal.vue'
+import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
 import { renderMarkdown } from './lib/markdown'
-import type { NoteStatus, ThemeMode } from './types'
+import type { NoteStatus } from './types'
 
 const store = useNotes()
 const newNotebookOpen = ref(false)
 const newNotebookName = ref('')
 const newTagText = ref('')
+const settingsOpen = ref(false)
 
 const renderedHtml = computed(() =>
   store.activeNote.value ? renderMarkdown(store.activeNote.value.body) : ''
-)
-
-const currentThemeSwatch = computed(
-  () => THEME_OPTIONS.find((t) => t.value === store.theme.value)?.swatch || '#d9a962'
 )
 
 const statusColor = (status: NoteStatus) =>
@@ -70,11 +69,20 @@ const submitNewTag = () => {
 }
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && settingsOpen.value) {
+    settingsOpen.value = false
+    return
+  }
   const mod = e.ctrlKey || e.metaKey
   if (!mod) return
   if (e.key.toLowerCase() === 'k') {
     e.preventDefault()
+    settingsOpen.value = false
     store.commandPaletteOpen.value = !store.commandPaletteOpen.value
+  } else if (e.key === ',') {
+    e.preventDefault()
+    store.commandPaletteOpen.value = false
+    settingsOpen.value = !settingsOpen.value
   } else if (e.key.toLowerCase() === 'n') {
     e.preventDefault()
     void store.createNote()
@@ -216,30 +224,13 @@ onBeforeUnmount(() => {
           <span>Buscar</span>
           <kbd class="kbd-sm">Ctrl+K</kbd>
         </button>
-        <div class="theme-select-wrap" title="Escolher tema">
-          <span
-            class="theme-swatch"
-            :style="{ backgroundColor: currentThemeSwatch, color: currentThemeSwatch }"
-          ></span>
-          <select
-            class="theme-select"
-            :value="store.theme.value"
-            aria-label="Tema"
-            @change="
-              store.setTheme(
-                ($event.target as HTMLSelectElement).value as ThemeMode
-              )
-            "
-          >
-            <option
-              v-for="opt in THEME_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </option>
-          </select>
-        </div>
+        <button
+          class="icon-btn"
+          title="Configurações (Ctrl+,)"
+          @click="settingsOpen = true"
+        >
+          <Settings :size="16" />
+        </button>
       </div>
     </aside>
 
@@ -496,6 +487,16 @@ onBeforeUnmount(() => {
       @create="store.createNote"
       @set-theme="store.setTheme"
       @cycle-mode="store.cycleEditorMode"
+    />
+
+    <SettingsModal
+      :open="settingsOpen"
+      :theme="store.theme.value"
+      :editor-mode="store.editorMode.value"
+      :workspace-root="store.workspaceRoot.value"
+      @close="settingsOpen = false"
+      @set-theme="store.setTheme"
+      @set-mode="store.setEditorMode"
     />
   </div>
 </template>
