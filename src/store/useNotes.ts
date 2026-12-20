@@ -18,6 +18,19 @@ import {
 const THEME_KEY = 'casmurrus.theme'
 const MODE_KEY = 'casmurrus.editorMode'
 
+export const THEME_OPTIONS: {
+  value: ThemeMode
+  label: string
+  swatch: string
+  isDark: boolean
+}[] = [
+  { value: 'dark', label: 'Escuro', swatch: '#d9a962', isDark: true },
+  { value: 'light', label: 'Claro', swatch: '#b47a22', isDark: false },
+  { value: 'nord', label: 'Nord', swatch: '#88c0d0', isDark: true },
+  { value: 'tokyo-night', label: 'Tokyo Night', swatch: '#7aa2f7', isDark: true },
+  { value: 'pergaminho', label: 'Papel Antigo', swatch: '#8c3b2b', isDark: false },
+]
+
 export const STATUS_OPTIONS: { value: NoteStatus; label: string; color: string }[] = [
   { value: 'none', label: 'Sem status', color: '#6c7280' },
   { value: 'active', label: 'Ativa', color: '#4ade80' },
@@ -38,8 +51,10 @@ export function useNotes() {
   const errorMsg = ref<string | null>(null)
   const commandPaletteOpen = ref(false)
 
-  const initialTheme =
-    (localStorage.getItem(THEME_KEY) as ThemeMode | null) || 'dark'
+  const storedTheme = localStorage.getItem(THEME_KEY) as ThemeMode | null
+  const initialTheme: ThemeMode = THEME_OPTIONS.some((t) => t.value === storedTheme)
+    ? (storedTheme as ThemeMode)
+    : 'dark'
   const theme = ref<ThemeMode>(initialTheme)
 
   const initialMode =
@@ -48,14 +63,16 @@ export function useNotes() {
 
   let saveTimer: number | null = null
 
-  const applyTheme = (t: ThemeMode) => {
+  const setTheme = (t: ThemeMode) => {
     theme.value = t
     document.documentElement.dataset.theme = t
     localStorage.setItem(THEME_KEY, t)
   }
 
   const toggleTheme = () => {
-    applyTheme(theme.value === 'dark' ? 'light' : 'dark')
+    const idx = THEME_OPTIONS.findIndex((t) => t.value === theme.value)
+    const next = THEME_OPTIONS[(idx + 1) % THEME_OPTIONS.length]
+    setTheme(next.value)
   }
 
   const setEditorMode = (mode: EditorMode) => {
@@ -152,7 +169,7 @@ export function useNotes() {
   const load = async () => {
     loading.value = true
     errorMsg.value = null
-    applyTheme(theme.value)
+    setTheme(theme.value)
     try {
       const snap = await apiLoadWorkspace()
       workspaceRoot.value = snap.root
@@ -339,6 +356,7 @@ export function useNotes() {
     notebookCounts,
     filteredNotes,
     load,
+    setTheme,
     toggleTheme,
     setEditorMode,
     cycleEditorMode,

@@ -8,20 +8,18 @@ import {
   Folder,
   FolderPlus,
   Hash,
-  Moon,
   PenLine,
   Plus,
   Search,
-  Sun,
   Trash2,
   X,
 } from 'lucide-vue-next'
 import MarkdownEditor from './components/MarkdownEditor.vue'
 import CommandPalette from './components/CommandPalette.vue'
-import { STATUS_OPTIONS, useNotes } from './store/useNotes'
+import { STATUS_OPTIONS, THEME_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
 import { renderMarkdown } from './lib/markdown'
-import type { NoteStatus } from './types'
+import type { NoteStatus, ThemeMode } from './types'
 
 const store = useNotes()
 const newNotebookOpen = ref(false)
@@ -30,6 +28,10 @@ const newTagText = ref('')
 
 const renderedHtml = computed(() =>
   store.activeNote.value ? renderMarkdown(store.activeNote.value.body) : ''
+)
+
+const currentThemeSwatch = computed(
+  () => THEME_OPTIONS.find((t) => t.value === store.theme.value)?.swatch || '#d9a962'
 )
 
 const statusColor = (status: NoteStatus) =>
@@ -214,16 +216,30 @@ onBeforeUnmount(() => {
           <span>Buscar</span>
           <kbd class="kbd-sm">Ctrl+K</kbd>
         </button>
-        <button
-          class="icon-btn"
-          :title="
-            store.theme.value === 'dark' ? 'Tema claro' : 'Tema escuro'
-          "
-          @click="store.toggleTheme"
-        >
-          <Sun v-if="store.theme.value === 'dark'" :size="15" />
-          <Moon v-else :size="15" />
-        </button>
+        <div class="theme-select-wrap" title="Escolher tema">
+          <span
+            class="theme-swatch"
+            :style="{ backgroundColor: currentThemeSwatch, color: currentThemeSwatch }"
+          ></span>
+          <select
+            class="theme-select"
+            :value="store.theme.value"
+            aria-label="Tema"
+            @change="
+              store.setTheme(
+                ($event.target as HTMLSelectElement).value as ThemeMode
+              )
+            "
+          >
+            <option
+              v-for="opt in THEME_OPTIONS"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
       </div>
     </aside>
 
@@ -478,7 +494,7 @@ onBeforeUnmount(() => {
       @close="store.commandPaletteOpen.value = false"
       @select="store.selectNote"
       @create="store.createNote"
-      @toggle-theme="store.toggleTheme"
+      @set-theme="store.setTheme"
       @cycle-mode="store.cycleEditorMode"
     />
   </div>

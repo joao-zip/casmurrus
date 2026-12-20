@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { FileText, Plus, Search, SunMoon, Columns2 } from 'lucide-vue-next'
-import type { Note } from '../types'
+import type { Note, ThemeMode } from '../types'
+import { THEME_OPTIONS } from '../store/useNotes'
 
 const props = defineProps<{
   open: boolean
@@ -12,7 +13,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'select', noteId: string): void
   (e: 'create'): void
-  (e: 'toggle-theme'): void
+  (e: 'set-theme', theme: ThemeMode): void
   (e: 'cycle-mode'): void
 }>()
 
@@ -46,13 +47,13 @@ const items = computed<PaletteItem[]>(() => {
       subtitle: 'Atalho: Ctrl+E',
       action: () => emit('cycle-mode'),
     },
-    {
-      id: '__theme',
-      kind: 'action',
-      title: 'Trocar tema (Escuro / Claro)',
+    ...THEME_OPTIONS.map((opt) => ({
+      id: `__theme_${opt.value}`,
+      kind: 'action' as const,
+      title: `Tema: ${opt.label}`,
       subtitle: 'Aparência',
-      action: () => emit('toggle-theme'),
-    },
+      action: () => emit('set-theme', opt.value),
+    })),
   ]
 
   const matchedNotes: PaletteItem[] = props.notes
@@ -164,7 +165,7 @@ const onKeydown = (e: KeyboardEvent) => {
                   ? FileText
                   : item.id === '__new'
                     ? Plus
-                    : item.id === '__theme'
+                    : item.id.startsWith('__theme_')
                       ? SunMoon
                       : Columns2
               "

@@ -2,7 +2,7 @@ export type NoteStatus = 'none' | 'active' | 'onHold' | 'completed' | 'dropped'
 
 export type EditorMode = 'edit' | 'split' | 'preview'
 
-export type ThemeMode = 'dark' | 'light'
+export type ThemeMode = 'dark' | 'light' | 'nord' | 'tokyo-night' | 'pergaminho'
 
 export interface NoteFrontmatter {
   title: string
