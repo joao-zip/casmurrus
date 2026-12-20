@@ -11,6 +11,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'scroll-sync', ratio: number): void
+  (e: 'toggle-task', index: number): void
 }>()
 
 const scrollEl = ref<HTMLDivElement | null>(null)
@@ -74,6 +75,20 @@ async function renderMermaidDiagrams() {
   }
 }
 
+const onArticleClick = (e: MouseEvent) => {
+  const target = e.target as HTMLElement | null
+  if (!target || !target.matches('input.task-list-item-checkbox')) return
+  const root = articleEl.value
+  if (!root) return
+  const boxes = Array.from(
+    root.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox')
+  )
+  const idx = boxes.indexOf(target as HTMLInputElement)
+  if (idx !== -1) {
+    emit('toggle-task', idx)
+  }
+}
+
 const onScroll = () => {
   const el = scrollEl.value
   if (!el) return
@@ -108,6 +123,11 @@ defineExpose({
 
 <template>
   <div ref="scrollEl" class="split-preview" @scroll.passive="onScroll">
-    <article ref="articleEl" class="markdown-body" v-html="renderedHtml"></article>
+    <article
+      ref="articleEl"
+      class="markdown-body"
+      @click="onArticleClick"
+      v-html="renderedHtml"
+    ></article>
   </div>
 </template>

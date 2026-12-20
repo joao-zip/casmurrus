@@ -26,6 +26,7 @@ import SettingsModal from './components/SettingsModal.vue'
 import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
+import { toggleTaskCheckboxAtIndex } from './lib/markdown'
 import type { NoteStatus } from './types'
 
 const store = useNotes()
@@ -62,6 +63,15 @@ const onPreviewScroll = (ratio: number) => {
   syncingFrom = 'preview'
   editorRef.value?.setScrollRatio(ratio)
   clearSyncLock()
+}
+
+const onToggleTask = (index: number) => {
+  const note = store.activeNote.value
+  if (!note) return
+  const updated = toggleTaskCheckboxAtIndex(note.body, index)
+  if (updated !== note.body) {
+    store.updateActiveBody(updated)
+  }
 }
 
 const statusColor = (status: NoteStatus) =>
@@ -703,6 +713,7 @@ onBeforeUnmount(() => {
             :content="store.activeNote.value.body"
             :theme="store.theme.value"
             @scroll-sync="onPreviewScroll"
+            @toggle-task="onToggleTask"
           />
         </div>
       </template>

@@ -156,9 +156,49 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   return self.renderToken(tokens, idx, options)
 }
 
-md.use(taskLists, { enabled: false, label: true })
+md.use(taskLists, { enabled: true, label: true })
 md.use(katexPlugin)
 
 export function renderMarkdown(source: string): string {
   return md.render(source || '')
+}
+
+/**
+ * Toggles the N-th Markdown task list checkbox (0-based), ignoring fenced code blocks.
+ */
+export function toggleTaskCheckboxAtIndex(source: string, targetIndex: number): string {
+  const lines = source.split(/\r?\n/)
+  let inFence = false
+  let fenceChar = ''
+  let taskCount = 0
+  const taskRe = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\].*)$/
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const char = fenceMatch[1][0]
+      if (!inFence) {
+        inFence = true
+        fenceChar = char
+      } else if (char === fenceChar) {
+        inFence = false
+        fenceChar = ''
+      }
+      continue
+    }
+    if (inFence) continue
+
+    const match = line.match(taskRe)
+    if (match) {
+      if (taskCount === targetIndex) {
+        const nextMark = match[2] === ' ' ? 'x' : ' '
+        lines[i] = `${match[1]}${nextMark}${match[3]}`
+        break
+      }
+      taskCount++
+    }
+  }
+
+  return lines.join('\n')
 }

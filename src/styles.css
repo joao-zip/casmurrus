@@ -964,6 +964,16 @@ select {
 .markdown-body .task-list-item input {
   margin-right: 7px;
   accent-color: var(--accent);
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+}
+
+.markdown-body .task-list-item:has(> input:checked),
+.markdown-body .task-list-item:has(> label > input:checked) {
+  color: var(--text-muted);
+  text-decoration: line-through;
 }
 
 .markdown-body table {
