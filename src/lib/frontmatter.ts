@@ -45,6 +45,7 @@ export function parseFrontmatter(
     title: '',
     status: 'none',
     tags: [],
+    pinned: false,
     createdAt: iso,
     updatedAt: iso,
   }
@@ -74,12 +75,15 @@ export function parseFrontmatter(
   }
 
   const titleFromFm = fields.title?.replace(/^['"]|['"]$/g, '').trim()
+  const pinnedRaw = fields.pinned?.trim().toLowerCase()
+  const pinned = pinnedRaw === 'true' || pinnedRaw === 'yes' || pinnedRaw === '1'
 
   return {
     meta: {
       title: titleFromFm || extractHeadingTitle(body, fallbackSlug),
       status: parseStatus(fields.status),
       tags: parseTags(fields.tags),
+      pinned,
       createdAt: fields.createdAt?.replace(/^['"]|['"]$/g, '') || iso,
       updatedAt: fields.updatedAt?.replace(/^['"]|['"]$/g, '') || iso,
     },
@@ -95,6 +99,7 @@ export function serializeNote(meta: NoteFrontmatter, body: string): string {
     `title: ${safeTitle || 'Sem título'}`,
     `status: ${meta.status}`,
     `tags: ${tagsLine}`,
+    `pinned: ${meta.pinned ? 'true' : 'false'}`,
     `createdAt: ${meta.createdAt}`,
     `updatedAt: ${meta.updatedAt}`,
     '---',

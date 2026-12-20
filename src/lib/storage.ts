@@ -33,6 +33,79 @@ export async function apiLoadWorkspace(): Promise<WorkspaceSnapshot> {
   return readLocalWorkspace()
 }
 
+export async function apiSetWorkspaceDir(path: string): Promise<WorkspaceSnapshot> {
+  if (isTauri()) {
+    return invoke<WorkspaceSnapshot>('set_workspace_dir', { path })
+  }
+  throw new Error('Escolher pasta local está disponível apenas no app desktop (Tauri).')
+}
+
+export async function apiResetWorkspaceDir(): Promise<WorkspaceSnapshot> {
+  if (isTauri()) {
+    return invoke<WorkspaceSnapshot>('reset_workspace_dir')
+  }
+  return readLocalWorkspace()
+}
+
+export async function apiPickWorkspaceDir(): Promise<string | null> {
+  if (isTauri()) {
+    return invoke<string | null>('pick_workspace_dir')
+  }
+  throw new Error('Seletor de pasta nativo disponível apenas no app desktop (Tauri).')
+}
+
+export async function apiRenameNotebook(
+  oldName: string,
+  newName: string
+): Promise<WorkspaceSnapshot> {
+  if (isTauri()) {
+    return invoke<WorkspaceSnapshot>('rename_notebook', { oldName, newName })
+  }
+  const ws = readLocalWorkspace()
+  const oldClean = oldName.trim().replace(/^\/+|\/+$/g, '')
+  const newClean = newName.trim().replace(/^\/+|\/+$/g, '')
+  if (!oldClean || !newClean) throw new Error('Nome inválido')
+  if (ws.notebooks.includes(newClean)) throw new Error('Já existe um notebook com esse nome')
+
+  ws.notebooks = ws.notebooks.map((nb) => {
+    if (nb === oldClean) return newClean
+    if (nb.startsWith(`${oldClean}/`)) return `${newClean}${nb.slice(oldClean.length)}`
+    return nb
+  })
+  ws.notebooks.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+
+  ws.notes = ws.notes.map((n) => {
+    if (n.notebook === oldClean) {
+      const file = n.id.split('/').pop() || `${n.slug}.md`
+      return { ...n, notebook: newClean, id: `${newClean}/${file}` }
+    }
+    if (n.notebook.startsWith(`${oldClean}/`)) {
+      const newNb = `${newClean}${n.notebook.slice(oldClean.length)}`
+      const file = n.id.split('/').pop() || `${n.slug}.md`
+      return { ...n, notebook: newNb, id: `${newNb}/${file}` }
+    }
+    return n
+  })
+  writeLocalWorkspace(ws)
+  return ws
+}
+
+export async function apiDeleteNotebook(name: string): Promise<WorkspaceSnapshot> {
+  if (isTauri()) {
+    return invoke<WorkspaceSnapshot>('delete_notebook', { name })
+  }
+  const ws = readLocalWorkspace()
+  const clean = name.trim().replace(/^\/+|\/+$/g, '')
+  ws.notebooks = ws.notebooks.filter(
+    (nb) => nb !== clean && !nb.startsWith(`${clean}/`)
+  )
+  ws.notes = ws.notes.filter(
+    (n) => n.notebook !== clean && !n.notebook.startsWith(`${clean}/`)
+  )
+  writeLocalWorkspace(ws)
+  return ws
+}
+
 export async function apiSaveNote(id: string, content: string): Promise<number> {
   if (isTauri()) {
     return invoke<number>('save_note', { id, content })

@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Check, Columns2, Eye, Folder, Keyboard, PenLine, Terminal, X } from 'lucide-vue-next'
+import { ref, watch } from 'vue'
+import { Check, Columns2, Eye, Folder, FolderOpen, Keyboard, PenLine, RotateCcw, Terminal, X } from 'lucide-vue-next'
 import type { EditorMode, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
+import { isTauri } from '../lib/storage'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   theme: ThemeMode
   editorMode: EditorMode
   vimMode: boolean
   workspaceRoot: string
+  workspaceError?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -16,7 +19,27 @@ const emit = defineEmits<{
   (e: 'set-theme', theme: ThemeMode): void
   (e: 'set-mode', mode: EditorMode): void
   (e: 'set-vim', enabled: boolean): void
+  (e: 'set-workspace', path: string): void
+  (e: 'pick-workspace'): void
+  (e: 'reset-workspace'): void
 }>()
+
+const pathDraft = ref(props.workspaceRoot)
+const desktopMode = isTauri()
+
+watch(
+  () => [props.open, props.workspaceRoot],
+  () => {
+    pathDraft.value = props.workspaceRoot
+  }
+)
+
+const applyPath = () => {
+  const trimmed = pathDraft.value.trim()
+  if (trimmed) {
+    emit('set-workspace', trimmed)
+  }
+}
 
 const themePreviews: Record<
   ThemeMode,
@@ -200,9 +223,43 @@ const shortcuts = [
 
           <section class="settings-section">
             <h3>Workspace local</h3>
-            <div class="settings-path">
+            <form v-if="desktopMode" class="settings-workspace-form" @submit.prevent="applyPath">
+              <div class="settings-path-row">
+                <Folder :size="15" class="settings-path-icon" />
+                <input
+                  v-model="pathDraft"
+                  type="text"
+                  class="settings-path-input"
+                  placeholder="/home/usuario/Documentos/Casmurrus"
+                />
+              </div>
+              <div class="settings-workspace-actions">
+                <button
+                  type="button"
+                  class="btn-ghost-sm"
+                  @click="emit('pick-workspace')"
+                >
+                  <FolderOpen :size="14" />
+                  Escolher pasta…
+                </button>
+                <button type="submit" class="btn-ghost-sm primary">
+                  Aplicar
+                </button>
+                <button
+                  type="button"
+                  class="btn-ghost-sm"
+                  title="Voltar para ~/Documentos/Casmurrus"
+                  @click="emit('reset-workspace')"
+                >
+                  <RotateCcw :size="13" />
+                  Padrão
+                </button>
+              </div>
+              <p v-if="workspaceError" class="settings-error">{{ workspaceError }}</p>
+            </form>
+            <div v-else class="settings-path">
               <Folder :size="15" class="settings-path-icon" />
-              <code>{{ workspaceRoot || '~/Documentos/Casmurrus' }}</code>
+              <code>{{ workspaceRoot || 'localStorage (modo navegador)' }}</code>
             </div>
           </section>
 

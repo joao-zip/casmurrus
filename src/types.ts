@@ -8,8 +8,21 @@ export interface NoteFrontmatter {
   title: string
   status: NoteStatus
   tags: string[]
+  pinned: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface NotebookTreeNode {
+  /** Short folder name, e.g. "Rust" */
+  name: string
+  /** Full relative path, e.g. "Estudos/Rust" */
+  fullPath: string
+  /** Depth starting at 0 */
+  depth: number
+  /** Count of notes in this folder and descendants */
+  count: number
+  children: NotebookTreeNode[]
 }
 
 export interface Note {

@@ -3,16 +3,23 @@ import type {
   ActiveFilter,
   EditorMode,
   Note,
+  NotebookTreeNode,
   NoteStatus,
   ThemeMode,
+  WorkspaceSnapshot,
 } from '../types'
 import { hydrateNote, serializeNote, slugify } from '../lib/frontmatter'
 import {
   apiCreateNotebook,
   apiDeleteNote,
+  apiDeleteNotebook,
   apiLoadWorkspace,
   apiMoveNote,
+  apiPickWorkspaceDir,
+  apiRenameNotebook,
+  apiResetWorkspaceDir,
   apiSaveNote,
+  apiSetWorkspaceDir,
 } from '../lib/storage'
 
 const THEME_KEY = 'casmurrus.theme'
@@ -145,11 +152,60 @@ export function useNotes() {
     const map: Record<string, number> = {}
     for (const nb of notebooks.value) map[nb] = 0
     for (const n of notes.value) {
-      if (n.notebook) {
-        map[n.notebook] = (map[n.notebook] || 0) + 1
+      if (!n.notebook) continue
+      const parts = n.notebook.split('/')
+      let acc = ''
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part
+        map[acc] = (map[acc] || 0) + 1
       }
     }
     return map
+  })
+
+  const notebookTree = computed<NotebookTreeNode[]>(() => {
+    const nodeMap = new Map<string, NotebookTreeNode>()
+    const roots: NotebookTreeNode[] = []
+
+    const ensureNode = (fullPath: string): NotebookTreeNode => {
+      const existing = nodeMap.get(fullPath)
+      if (existing) return existing
+
+      const parts = fullPath.split('/')
+      const name = parts[parts.length - 1]
+      const depth = parts.length - 1
+      const node: NotebookTreeNode = {
+        name,
+        fullPath,
+        depth,
+        count: notebookCounts.value[fullPath] || 0,
+        children: [],
+      }
+      nodeMap.set(fullPath, node)
+
+      if (parts.length === 1) {
+        roots.push(node)
+      } else {
+        const parentPath = parts.slice(0, -1).join('/')
+        const parent = ensureNode(parentPath)
+        parent.children.push(node)
+      }
+      return node
+    }
+
+    const sorted = [...notebooks.value].sort((a, b) =>
+      a.toLowerCase().localeCompare(b.toLowerCase())
+    )
+    for (const nb of sorted) {
+      ensureNode(nb)
+    }
+
+    const sortChildren = (nodes: NotebookTreeNode[]) => {
+      nodes.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+      for (const n of nodes) sortChildren(n.children)
+    }
+    sortChildren(roots)
+    return roots
   })
 
   const filteredNotes = computed<Note[]>(() => {
@@ -157,7 +213,10 @@ export function useNotes() {
     return notes.value
       .filter((n) => {
         if (filter.value.kind === 'notebook') {
-          if (n.notebook !== filter.value.name) return false
+          const target = filter.value.name
+          if (n.notebook !== target && !n.notebook.startsWith(`${target}/`)) {
+            return false
+          }
         } else if (filter.value.kind === 'status') {
           if (n.meta.status !== filter.value.status) return false
         } else if (filter.value.kind === 'tag') {
@@ -171,7 +230,12 @@ export function useNotes() {
           n.notebook.toLowerCase().includes(q)
         )
       })
-      .sort((a, b) => b.modifiedMs - a.modifiedMs)
+      .sort((a, b) => {
+        if (a.meta.pinned !== b.meta.pinned) {
+          return a.meta.pinned ? -1 : 1
+        }
+        return b.modifiedMs - a.modifiedMs
+      })
   })
 
   const filterHeading = computed(() => {
@@ -190,22 +254,57 @@ export function useNotes() {
     }
   })
 
+  const applySnapshot = (snap: WorkspaceSnapshot, keepSelection = false) => {
+    workspaceRoot.value = snap.root
+    notebooks.value = snap.notebooks
+    notes.value = snap.notes.map(hydrateNote)
+    if (!keepSelection || !notes.value.some((n) => n.id === selectedId.value)) {
+      selectedId.value = notes.value[0]?.id ?? null
+    }
+  }
+
   const load = async () => {
     loading.value = true
     errorMsg.value = null
     setTheme(theme.value)
     try {
       const snap = await apiLoadWorkspace()
-      workspaceRoot.value = snap.root
-      notebooks.value = snap.notebooks
-      notes.value = snap.notes.map(hydrateNote)
-      if (!selectedId.value && notes.value.length > 0) {
-        selectedId.value = notes.value[0].id
-      }
+      applySnapshot(snap, true)
     } catch (e) {
       errorMsg.value = e instanceof Error ? e.message : String(e)
     } finally {
       loading.value = false
+    }
+  }
+
+  const setWorkspaceDir = async (path: string): Promise<string | null> => {
+    try {
+      const snap = await apiSetWorkspaceDir(path)
+      filter.value = { kind: 'all' }
+      applySnapshot(snap, false)
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  const resetWorkspaceDir = async (): Promise<string | null> => {
+    try {
+      const snap = await apiResetWorkspaceDir()
+      filter.value = { kind: 'all' }
+      applySnapshot(snap, false)
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  const pickWorkspaceDir = async (): Promise<{ path: string | null; error: string | null }> => {
+    try {
+      const chosen = await apiPickWorkspaceDir()
+      return { path: chosen, error: null }
+    } catch (e) {
+      return { path: null, error: e instanceof Error ? e.message : String(e) }
     }
   }
 
@@ -256,6 +355,14 @@ export function useNotes() {
     const note = activeNote.value
     if (!note) return
     note.meta.status = status
+    note.modifiedMs = Date.now()
+    void persistNote(note)
+  }
+
+  const togglePinActive = () => {
+    const note = activeNote.value
+    if (!note) return
+    note.meta.pinned = !note.meta.pinned
     note.modifiedMs = Date.now()
     void persistNote(note)
   }
@@ -318,6 +425,7 @@ export function useNotes() {
       title,
       status: 'active' as NoteStatus,
       tags: ['tarefas'],
+      pinned: false,
       createdAt: nowIso,
       updatedAt: nowIso,
     }
@@ -358,6 +466,7 @@ export function useNotes() {
       title,
       status,
       tags,
+      pinned: false,
       createdAt: nowIso,
       updatedAt: nowIso,
     }
@@ -402,6 +511,54 @@ export function useNotes() {
     filter.value = { kind: 'notebook', name: created }
   }
 
+  const renameNotebook = async (oldName: string, newName: string): Promise<string | null> => {
+    try {
+      const snap = await apiRenameNotebook(oldName, newName)
+      const prevSelected = selectedId.value
+      applySnapshot(snap, false)
+      if (prevSelected) {
+        const oldPrefix = `${oldName}/`
+        if (prevSelected.startsWith(oldPrefix)) {
+          const candidate = `${newName}/${prevSelected.slice(oldPrefix.length)}`
+          if (notes.value.some((n) => n.id === candidate)) {
+            selectedId.value = candidate
+          }
+        } else if (notes.value.some((n) => n.id === prevSelected)) {
+          selectedId.value = prevSelected
+        }
+      }
+      if (filter.value.kind === 'notebook') {
+        if (filter.value.name === oldName) {
+          filter.value = { kind: 'notebook', name: newName }
+        } else if (filter.value.name.startsWith(`${oldName}/`)) {
+          filter.value = {
+            kind: 'notebook',
+            name: `${newName}${filter.value.name.slice(oldName.length)}`,
+          }
+        }
+      }
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  const deleteNotebook = async (name: string): Promise<string | null> => {
+    try {
+      const snap = await apiDeleteNotebook(name)
+      if (
+        filter.value.kind === 'notebook' &&
+        (filter.value.name === name || filter.value.name.startsWith(`${name}/`))
+      ) {
+        filter.value = { kind: 'all' }
+      }
+      applySnapshot(snap, true)
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+  }
+
   const selectNote = (id: string) => {
     selectedId.value = id
   }
@@ -439,8 +596,12 @@ export function useNotes() {
     allTags,
     statusCounts,
     notebookCounts,
+    notebookTree,
     filteredNotes,
     load,
+    setWorkspaceDir,
+    resetWorkspaceDir,
+    pickWorkspaceDir,
     setTheme,
     toggleTheme,
     setEditorMode,
@@ -452,6 +613,7 @@ export function useNotes() {
     updateActiveBody,
     updateActiveTitle,
     updateActiveStatus,
+    togglePinActive,
     addTagToActive,
     removeTagFromActive,
     moveActiveToNotebook,
@@ -460,6 +622,8 @@ export function useNotes() {
     createNote,
     deleteActiveNote,
     createNotebook,
+    renameNotebook,
+    deleteNotebook,
     selectNote,
     selectRelativeNote,
   }

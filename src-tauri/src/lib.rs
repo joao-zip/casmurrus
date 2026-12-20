@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct NoteFile {
@@ -24,6 +26,11 @@ pub struct WorkspaceSnapshot {
     pub notes: Vec<NoteFile>,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct WorkspaceConfig {
+    root: String,
+}
+
 fn default_workspace_dir() -> PathBuf {
     if let Some(doc_dir) = dirs::document_dir() {
         return doc_dir.join("Casmurrus");
@@ -32,6 +39,42 @@ fn default_workspace_dir() -> PathBuf {
         return home_dir.join("Casmurrus");
     }
     PathBuf::from("./casmurrus-notes")
+}
+
+fn config_file_path(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("workspace.json"))
+}
+
+fn active_workspace_dir(app: &AppHandle) -> PathBuf {
+    if let Some(cfg_path) = config_file_path(app) {
+        if let Ok(raw) = fs::read_to_string(cfg_path) {
+            if let Ok(cfg) = serde_json::from_str::<WorkspaceConfig>(&raw) {
+                let p = PathBuf::from(cfg.root.trim());
+                if !cfg.root.trim().is_empty() && p.is_absolute() {
+                    return p;
+                }
+            }
+        }
+    }
+    default_workspace_dir()
+}
+
+fn save_workspace_config(app: &AppHandle, root: &Path) -> Result<(), String> {
+    let cfg_path = config_file_path(app)
+        .ok_or_else(|| "Não foi possível localizar a pasta de configuração".to_string())?;
+    if let Some(parent) = cfg_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Falha ao criar pasta de configuração: {e}"))?;
+    }
+    let cfg = WorkspaceConfig {
+        root: root.to_string_lossy().to_string(),
+    };
+    let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+    fs::write(cfg_path, json).map_err(|e| format!("Falha ao salvar configuração: {e}"))?;
+    Ok(())
 }
 
 /// Validates that a relative path stays strictly inside the workspace root.
@@ -47,6 +90,27 @@ fn resolve_safe_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
         }
     }
     Ok(root.join(rel_path))
+}
+
+fn normalize_notebook_name(name: &str) -> Result<String, String> {
+    let cleaned = name
+        .trim()
+        .replace('\\', "/")
+        .split('/')
+        .map(|seg| seg.trim())
+        .filter(|seg| !seg.is_empty() && *seg != ".")
+        .collect::<Vec<_>>()
+        .join("/");
+
+    if cleaned.is_empty() {
+        return Err("Nome do notebook não pode ser vazio".into());
+    }
+    for seg in cleaned.split('/') {
+        if seg == ".." || seg.starts_with('.') {
+            return Err("Nome de notebook inválido".into());
+        }
+    }
+    Ok(cleaned)
 }
 
 fn ensure_seed_notes(root: &Path) -> Result<(), String> {
@@ -70,6 +134,7 @@ fn ensure_seed_notes(root: &Path) -> Result<(), String> {
 title: Bem-vindo ao Casmurrus
 status: active
 tags: [guia, casmurrus]
+pinned: true
 createdAt: 2026-12-20T14:00:00.000Z
 updatedAt: 2026-12-20T14:00:00.000Z
 ---
@@ -78,16 +143,18 @@ updatedAt: 2026-12-20T14:00:00.000Z
 
 > *"Não consultes dicionários. Casmurro não está aqui no sentido que eles lhe dão..."* — Machado de Assis
 
-Seu caderno **Markdown** desktop, leve e *offline-first*, inspirado no **Inkdrop** e construído com **Tauri v2 + Vue 3 + CodeMirror 6**.
+Seu caderno **Markdown** desktop, leve e *offline-first*, construído com **Tauri v2 + Vue 3 + CodeMirror 6**.
 
 ## O que você já pode fazer
 
-- [x] Organizar notas em **Notebooks** (pastas reais no disco)
+- [x] Organizar notas em **Notebooks** e **Sub-notebooks** (pastas reais no disco)
+- [x] Fixar notas importantes (**Pin**) no topo da lista
 - [x] Marcar notas com **Status** (`Active`, `On Hold`, `Completed`, `Dropped`)
 - [x] Categorizar com **Tags** via *frontmatter* YAML
 - [x] Buscar tudo instantaneamente com `Ctrl+K`
+- [x] Inserir snippets Markdown com `Ctrl+Espaço`
 - [x] Alternar entre **Editor**, **Split** e **Preview** (`Ctrl+E`)
-- [x] Trocar entre tema **Escuro** e **Claro**
+- [x] Usar **Mermaid**, **LaTeX (KaTeX)** e checkboxes clicáveis
 
 ## Bloco de código com highlight
 
@@ -97,15 +164,6 @@ export function saudacao(nome: string): string {
 }
 ```
 
-## Tabela GFM
-
-| Recurso | Atalho | Status |
-|---|---|---|
-| Busca rápida | `Ctrl+K` | Pronto |
-| Nova nota | `Ctrl+N` | Pronto |
-| Alternar Preview | `Ctrl+E` | Pronto |
-| Salvar | Automático | Pronto |
-
 Suas notas ficam salvas como arquivos `.md` comuns na pasta do workspace — sem *vendor lock-in*.
 "#;
 
@@ -113,6 +171,7 @@ Suas notas ficam salvas como arquivos `.md` comuns na pasta do workspace — sem
 title: Roadmap do MVP
 status: onHold
 tags: [roadmap, tauri, vue]
+pinned: false
 createdAt: 2026-12-20T13:30:00.000Z
 updatedAt: 2026-12-20T13:50:00.000Z
 ---
@@ -122,19 +181,20 @@ updatedAt: 2026-12-20T13:50:00.000Z
 Ideias para as próximas iterações do **Casmurrus**:
 
 - [x] Estrutura Tauri v2 + Vue 3 + TypeScript
-- [x] Editor CodeMirror 6 com syntax highlighting
+- [x] Editor CodeMirror 6 com syntax highlighting e modo Vim
 - [x] Persistência local em arquivos `.md`
-- [ ] Renderização de diagramas **Mermaid**
-- [ ] Suporte a fórmulas **LaTeX / KaTeX**
-- [ ] Modo de atalhos **Vim**
-- [ ] Escolher pasta de workspace customizada
-- [ ] Servidor MCP para agentes de IA
+- [x] Diagramas **Mermaid** e fórmulas **LaTeX / KaTeX**
+- [x] Workspace customizável, sub-notebooks e notas fixadas
+- [ ] Atalhos de formatação (`Ctrl+B`, `Ctrl+I`)
+- [ ] Contador de palavras e tempo de leitura
+- [ ] Exportar nota para HTML/PDF
 "#;
 
     let estudo_note = r#"---
 title: Notas sobre CodeMirror 6
 status: completed
 tags: [codemirror, markdown, dev]
+pinned: false
 createdAt: 2026-12-20T12:00:00.000Z
 updatedAt: 2026-12-20T12:40:00.000Z
 ---
@@ -249,14 +309,16 @@ fn collect_workspace(
     Ok(())
 }
 
-#[tauri::command]
-fn load_workspace() -> Result<WorkspaceSnapshot, String> {
-    let root = default_workspace_dir();
-    ensure_seed_notes(&root)?;
+fn read_snapshot(root: &Path, seed_if_empty: bool) -> Result<WorkspaceSnapshot, String> {
+    if seed_if_empty {
+        ensure_seed_notes(root)?;
+    } else {
+        fs::create_dir_all(root).map_err(|e| format!("Falha ao criar pasta do workspace: {e}"))?;
+    }
 
     let mut notebooks = Vec::new();
     let mut notes = Vec::new();
-    collect_workspace(&root, &root, &mut notebooks, &mut notes)?;
+    collect_workspace(root, root, &mut notebooks, &mut notes)?;
 
     notebooks.sort_by_key(|a| a.to_lowercase());
     notes.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms));
@@ -269,8 +331,76 @@ fn load_workspace() -> Result<WorkspaceSnapshot, String> {
 }
 
 #[tauri::command]
-fn save_note(id: String, content: String) -> Result<u64, String> {
+fn load_workspace(app: AppHandle) -> Result<WorkspaceSnapshot, String> {
+    let root = active_workspace_dir(&app);
+    read_snapshot(&root, true)
+}
+
+#[tauri::command]
+fn set_workspace_dir(app: AppHandle, path: String) -> Result<WorkspaceSnapshot, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("Informe um caminho válido".into());
+    }
+    let root = PathBuf::from(trimmed);
+    if !root.is_absolute() {
+        return Err("Use um caminho absoluto (ex.: /home/usuario/Notas)".into());
+    }
+    fs::create_dir_all(&root).map_err(|e| format!("Não foi possível abrir/criar a pasta: {e}"))?;
+    save_workspace_config(&app, &root)?;
+    read_snapshot(&root, false)
+}
+
+#[tauri::command]
+fn reset_workspace_dir(app: AppHandle) -> Result<WorkspaceSnapshot, String> {
+    if let Some(cfg_path) = config_file_path(&app) {
+        if cfg_path.exists() {
+            let _ = fs::remove_file(cfg_path);
+        }
+    }
     let root = default_workspace_dir();
+    read_snapshot(&root, true)
+}
+
+#[tauri::command]
+fn pick_workspace_dir(app: AppHandle) -> Result<Option<String>, String> {
+    let current = active_workspace_dir(&app).to_string_lossy().to_string();
+
+    // Try KDE's native kdialog first
+    if let Ok(output) = Command::new("kdialog")
+        .args(["--getexistingdirectory", &current, "--title", "Escolher pasta do Casmurrus"])
+        .output()
+    {
+        if output.status.success() {
+            let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+        }
+        return Ok(None);
+    }
+
+    // Fallback to zenity
+    if let Ok(output) = Command::new("zenity")
+        .args([
+            "--file-selection",
+            "--directory",
+            "--title=Escolher pasta do Casmurrus",
+            &format!("--filename={current}/"),
+        ])
+        .output()
+    {
+        if output.status.success() {
+            let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+        }
+        return Ok(None);
+    }
+
+    Err("Nenhum seletor gráfico (kdialog/zenity) disponível — digite o caminho manualmente.".into())
+}
+
+#[tauri::command]
+fn save_note(app: AppHandle, id: String, content: String) -> Result<u64, String> {
+    let root = active_workspace_dir(&app);
     let target = resolve_safe_path(&root, &id)?;
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Falha ao criar pasta: {e}"))?;
@@ -281,8 +411,8 @@ fn save_note(id: String, content: String) -> Result<u64, String> {
 }
 
 #[tauri::command]
-fn delete_note(id: String) -> Result<(), String> {
-    let root = default_workspace_dir();
+fn delete_note(app: AppHandle, id: String) -> Result<(), String> {
+    let root = active_workspace_dir(&app);
     let target = resolve_safe_path(&root, &id)?;
     if target.exists() {
         fs::remove_file(&target).map_err(|e| format!("Falha ao excluir nota: {e}"))?;
@@ -291,20 +421,60 @@ fn delete_note(id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn create_notebook(name: String) -> Result<String, String> {
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
-        return Err("Nome do notebook não pode ser vazio".into());
-    }
-    let root = default_workspace_dir();
-    let target = resolve_safe_path(&root, trimmed)?;
+fn create_notebook(app: AppHandle, name: String) -> Result<String, String> {
+    let clean = normalize_notebook_name(&name)?;
+    let root = active_workspace_dir(&app);
+    let target = resolve_safe_path(&root, &clean)?;
     fs::create_dir_all(&target).map_err(|e| format!("Falha ao criar notebook: {e}"))?;
-    Ok(trimmed.to_string())
+    Ok(clean)
 }
 
 #[tauri::command]
-fn move_note(old_id: String, new_notebook: String) -> Result<NoteFile, String> {
-    let root = default_workspace_dir();
+fn rename_notebook(
+    app: AppHandle,
+    old_name: String,
+    new_name: String,
+) -> Result<WorkspaceSnapshot, String> {
+    let old_clean = normalize_notebook_name(&old_name)?;
+    let new_clean = normalize_notebook_name(&new_name)?;
+    if old_clean == new_clean {
+        return read_snapshot(&active_workspace_dir(&app), false);
+    }
+
+    let root = active_workspace_dir(&app);
+    let old_path = resolve_safe_path(&root, &old_clean)?;
+    let new_path = resolve_safe_path(&root, &new_clean)?;
+
+    if !old_path.exists() {
+        return Err("Notebook original não encontrado".into());
+    }
+    if new_path.exists() {
+        return Err("Já existe um notebook com esse nome".into());
+    }
+    if let Some(parent) = new_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Falha ao criar pasta pai: {e}"))?;
+    }
+    fs::rename(&old_path, &new_path).map_err(|e| format!("Falha ao renomear notebook: {e}"))?;
+
+    read_snapshot(&root, false)
+}
+
+#[tauri::command]
+fn delete_notebook(app: AppHandle, name: String) -> Result<WorkspaceSnapshot, String> {
+    let clean = normalize_notebook_name(&name)?;
+    let root = active_workspace_dir(&app);
+    let target = resolve_safe_path(&root, &clean)?;
+
+    if target.exists() {
+        fs::remove_dir_all(&target).map_err(|e| format!("Falha ao excluir notebook: {e}"))?;
+    }
+
+    read_snapshot(&root, false)
+}
+
+#[tauri::command]
+fn move_note(app: AppHandle, old_id: String, new_notebook: String) -> Result<NoteFile, String> {
+    let root = active_workspace_dir(&app);
     let old_path = resolve_safe_path(&root, &old_id)?;
     if !old_path.exists() {
         return Err("Nota original não encontrada".into());
@@ -317,7 +487,8 @@ fn move_note(old_id: String, new_notebook: String) -> Result<NoteFile, String> {
     let new_dir = if nb_trimmed.is_empty() {
         root.clone()
     } else {
-        resolve_safe_path(&root, nb_trimmed)?
+        let clean_nb = normalize_notebook_name(nb_trimmed)?;
+        resolve_safe_path(&root, &clean_nb)?
     };
     fs::create_dir_all(&new_dir).map_err(|e| e.to_string())?;
 
@@ -328,6 +499,10 @@ fn move_note(old_id: String, new_notebook: String) -> Result<NoteFile, String> {
 
     let rel = new_path.strip_prefix(&root).map_err(|e| e.to_string())?;
     let id = normalize_rel_path(rel);
+    let notebook = rel
+        .parent()
+        .map(normalize_rel_path)
+        .unwrap_or_default();
     let slug = new_path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -338,7 +513,7 @@ fn move_note(old_id: String, new_notebook: String) -> Result<NoteFile, String> {
 
     Ok(NoteFile {
         id,
-        notebook: nb_trimmed.to_string(),
+        notebook,
         slug,
         content,
         modified_ms: modified_ms(&meta),
@@ -350,9 +525,14 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             load_workspace,
+            set_workspace_dir,
+            reset_workspace_dir,
+            pick_workspace_dir,
             save_note,
             delete_note,
             create_notebook,
+            rename_notebook,
+            delete_notebook,
             move_note
         ])
         .run(tauri::generate_context!())

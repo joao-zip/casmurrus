@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PenLine,
+  Pin,
   Plus,
   Search,
   Settings,
@@ -26,6 +27,8 @@ import MarkdownPreview from './components/MarkdownPreview.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
+import NotebookTree from './components/NotebookTree.vue'
+import ConfirmModal from './components/ConfirmModal.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
@@ -36,6 +39,101 @@ const newNotebookOpen = ref(false)
 const newNotebookName = ref('')
 const newTagText = ref('')
 const settingsOpen = ref(false)
+const workspaceError = ref<string | null>(null)
+const expandedNotebooks = ref<Record<string, boolean>>({})
+
+const confirmState = ref<{
+  open: boolean
+  title: string
+  message: string
+  confirmLabel: string
+  kind: 'note' | 'notebook'
+  target: string
+}>({
+  open: false,
+  title: '',
+  message: '',
+  confirmLabel: 'Excluir',
+  kind: 'note',
+  target: '',
+})
+
+const toggleNotebookExpand = (path: string) => {
+  expandedNotebooks.value = {
+    ...expandedNotebooks.value,
+    [path]: expandedNotebooks.value[path] === false ? true : false,
+  }
+}
+
+const handleCreateSubNotebook = async (parentPath: string, shortName: string) => {
+  await store.createNotebook(`${parentPath}/${shortName}`)
+}
+
+const handleRenameNotebook = async (oldPath: string, newPath: string) => {
+  const err = await store.renameNotebook(oldPath, newPath)
+  if (err) {
+    workspaceError.value = err
+  }
+}
+
+const requestDeleteNote = () => {
+  const note = store.activeNote.value
+  if (!note) return
+  confirmState.value = {
+    open: true,
+    title: 'Excluir nota?',
+    message: `A nota "${note.meta.title || note.slug}" será removida permanentemente do disco.`,
+    confirmLabel: 'Excluir nota',
+    kind: 'note',
+    target: note.id,
+  }
+}
+
+const requestDeleteNotebook = (fullPath: string) => {
+  const count = store.notebookCounts.value[fullPath] || 0
+  confirmState.value = {
+    open: true,
+    title: 'Excluir notebook?',
+    message:
+      count > 0
+        ? `O notebook "${fullPath}" e suas ${count} nota(s) serão removidos permanentemente.`
+        : `O notebook "${fullPath}" será removido permanentemente.`,
+    confirmLabel: 'Excluir notebook',
+    kind: 'notebook',
+    target: fullPath,
+  }
+}
+
+const executeConfirm = async () => {
+  const { kind, target } = confirmState.value
+  confirmState.value.open = false
+  if (kind === 'note') {
+    await store.deleteActiveNote()
+  } else {
+    await store.deleteNotebook(target)
+  }
+}
+
+const handleSetWorkspace = async (path: string) => {
+  workspaceError.value = await store.setWorkspaceDir(path)
+}
+
+const handlePickWorkspace = async () => {
+  workspaceError.value = null
+  const { path, error } = await store.pickWorkspaceDir()
+  if (error) {
+    workspaceError.value = error
+    return
+  }
+  if (path) {
+    workspaceError.value = await store.setWorkspaceDir(path)
+  }
+}
+
+const handleResetWorkspace = async () => {
+  workspaceError.value = await store.resetWorkspaceDir()
+}
+
 const isMobile = ref(typeof window !== 'undefined' && window.innerWidth < 768)
 const mobileView = ref<'list' | 'note'>('list')
 const quickTaskText = ref('')
@@ -216,6 +314,10 @@ const handleSidebarKeydown = (e: KeyboardEvent) => {
 }
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && confirmState.value.open) {
+    confirmState.value.open = false
+    return
+  }
   if (e.key === 'Escape' && settingsOpen.value) {
     settingsOpen.value = false
     return
@@ -376,23 +478,20 @@ onBeforeUnmount(() => {
             />
           </form>
 
-          <button
-            v-for="nb in store.notebooks.value"
-            :key="nb"
-            class="nav-item"
-            :class="{
-              active:
-                store.filter.value.kind === 'notebook' &&
-                store.filter.value.name === nb,
-            }"
-            @click="store.filter.value = { kind: 'notebook', name: nb }"
-          >
-            <Folder :size="15" />
-            <span class="nav-label">{{ nb }}</span>
-            <span class="nav-count">{{
-              store.notebookCounts.value[nb] || 0
-            }}</span>
-          </button>
+          <NotebookTree
+            :nodes="store.notebookTree.value"
+            :active-notebook="
+              store.filter.value.kind === 'notebook'
+                ? store.filter.value.name
+                : null
+            "
+            :expanded-map="expandedNotebooks"
+            @select="(name) => (store.filter.value = { kind: 'notebook', name })"
+            @toggle-expand="toggleNotebookExpand"
+            @create-sub="handleCreateSubNotebook"
+            @rename="handleRenameNotebook"
+            @request-delete="requestDeleteNotebook"
+          />
         </div>
 
         <div v-if="store.allTags.value.length > 0" class="nav-section">
@@ -625,6 +724,12 @@ onBeforeUnmount(() => {
               class="status-dot"
               :style="{ backgroundColor: statusColor(note.meta.status) }"
             ></span>
+            <Pin
+              v-if="note.meta.pinned"
+              :size="11"
+              class="note-pin-icon"
+              title="Nota fixada"
+            />
             <span class="note-card-title">{{
               note.meta.title || note.slug
             }}</span>
@@ -725,6 +830,19 @@ onBeforeUnmount(() => {
 
             <button
               class="icon-btn"
+              :class="{ active: store.activeNote.value.meta.pinned }"
+              :title="
+                store.activeNote.value.meta.pinned
+                  ? 'Desafixar nota'
+                  : 'Fixar nota no topo'
+              "
+              @click="store.togglePinActive"
+            >
+              <Pin :size="15" />
+            </button>
+
+            <button
+              class="icon-btn"
               :class="{ active: store.focusMode.value }"
               :title="
                 store.focusMode.value
@@ -740,7 +858,7 @@ onBeforeUnmount(() => {
             <button
               class="icon-btn danger"
               title="Excluir nota"
-              @click="store.deleteActiveNote"
+              @click="requestDeleteNote"
             >
               <Trash2 :size="15" />
             </button>
@@ -878,10 +996,24 @@ onBeforeUnmount(() => {
       :editor-mode="store.editorMode.value"
       :vim-mode="store.vimMode.value"
       :workspace-root="store.workspaceRoot.value"
-      @close="settingsOpen = false"
+      :workspace-error="workspaceError"
+      @close="settingsOpen = false; workspaceError = null"
       @set-theme="store.setTheme"
       @set-mode="store.setEditorMode"
       @set-vim="store.setVimMode"
+      @set-workspace="handleSetWorkspace"
+      @pick-workspace="handlePickWorkspace"
+      @reset-workspace="handleResetWorkspace"
+    />
+
+    <ConfirmModal
+      :open="confirmState.open"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :confirm-label="confirmState.confirmLabel"
+      danger
+      @confirm="executeConfirm"
+      @cancel="confirmState.open = false"
     />
   </div>
 </template>
