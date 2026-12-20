@@ -1735,6 +1735,66 @@ select option {
   flex-shrink: 0;
 }
 
+/* CodeMirror Autocomplete / Snippets Tooltip */
+.cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 10px !important;
+  background: var(--bg-palette) !important;
+  box-shadow: var(--shadow) !important;
+  overflow: hidden;
+  padding: 4px;
+  min-width: 240px;
+}
+
+.cm-tooltip-autocomplete > ul {
+  font-family: var(--font-ui) !important;
+  max-height: 280px !important;
+}
+
+.cm-tooltip-autocomplete > ul > li {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px !important;
+  border-radius: 7px;
+  color: var(--text-secondary) !important;
+  font-size: 12.5px;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--bg-active) !important;
+  color: var(--accent) !important;
+}
+
+.cm-completionLabel {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionLabel {
+  color: var(--accent);
+}
+
+.cm-completionDetail {
+  font-style: normal !important;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.cm-tooltip.cm-completionInfo {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 8px !important;
+  background: var(--bg-palette) !important;
+  color: var(--text-secondary) !important;
+  padding: 7px 10px !important;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  box-shadow: var(--shadow);
+}
+
 /* Empty Stage */
 .empty-stage {
   flex: 1;

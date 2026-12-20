@@ -63,6 +63,7 @@ const themePreviews: Record<
 const shortcuts = [
   { keys: 'Ctrl + K', label: 'Busca rápida e comandos' },
   { keys: 'Ctrl + N', label: 'Criar nova nota' },
+  { keys: 'Ctrl + Espaço', label: 'Inserir snippet Markdown (tabela, título, etc.)' },
   { keys: 'Ctrl + E', label: 'Alternar Editor / Split / Preview' },
   { keys: 'Ctrl + \\', label: 'Mostrar / ocultar menu lateral' },
   { keys: 'Ctrl + Shift + F', label: 'Ativar / sair do Modo Foco' },

@@ -22,8 +22,14 @@ import {
   bracketMatching,
   syntaxHighlighting,
 } from '@codemirror/language'
+import {
+  autocompletion,
+  completionKeymap,
+  startCompletion,
+} from '@codemirror/autocomplete'
 import { tags as t } from '@lezer/highlight'
 import { vim } from '@replit/codemirror-vim'
+import { markdownCompletionSource } from '../lib/markdownSnippets'
 import type { ThemeMode } from '../types'
 
 const props = defineProps<{
@@ -294,8 +300,19 @@ onMounted(() => {
       highlightActiveLineGutter(),
       bracketMatching(),
       EditorView.lineWrapping,
-      placeholder('Comece a escrever em Markdown...'),
-      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      placeholder('Comece a escrever em Markdown... (Ctrl+Espaço para inserir)'),
+      autocompletion({
+        override: [markdownCompletionSource],
+        activateOnTyping: false,
+        icons: false,
+      }),
+      keymap.of([
+        { key: 'Ctrl-Space', run: startCompletion },
+        ...completionKeymap,
+        ...defaultKeymap,
+        ...historyKeymap,
+        indentWithTab,
+      ]),
       markdown({
         base: markdownLanguage,
         codeLanguages: languages,
