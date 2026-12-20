@@ -1350,6 +1350,130 @@ select {
   border-top: 1px solid var(--border);
 }
 
+/* Keyboard focus clarity */
+.nav-item:focus-visible,
+.note-card:focus-visible,
+.footer-btn:focus-visible,
+.icon-btn:focus-visible,
+.btn-primary-sm:focus-visible,
+.btn-primary:focus-visible,
+.theme-card:focus-visible,
+.settings-mode-btn:focus-visible,
+.toggle-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Vim Mode badge & panel */
+.vim-badge {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.cm-fat-cursor {
+  background: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  opacity: 0.85;
+}
+
+.cm-vim-panel {
+  background: var(--bg-sidebar) !important;
+  color: var(--text-primary) !important;
+  border-top: 1px solid var(--border);
+  padding: 4px 10px !important;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.cm-vim-panel input {
+  background: transparent;
+  color: var(--text-primary);
+  border: none;
+  outline: none;
+  font-family: var(--font-mono);
+}
+
+/* Settings Toggle Switch */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+}
+
+.settings-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-toggle-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.settings-toggle-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.settings-toggle-desc code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.toggle-switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-hover);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.toggle-switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.toggle-switch.on .toggle-thumb {
+  transform: translateX(18px);
+  background: var(--accent-ink);
+}
+
 /* Empty Stage */
 .empty-stage {
   flex: 1;

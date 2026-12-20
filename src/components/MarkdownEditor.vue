@@ -23,12 +23,14 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
+import { vim } from '@replit/codemirror-vim'
 import type { ThemeMode } from '../types'
 
 const props = defineProps<{
   modelValue: string
   theme: ThemeMode
   noteId: string
+  vimMode: boolean
 }>()
 
 const emit = defineEmits<{
@@ -38,6 +40,7 @@ const emit = defineEmits<{
 const container = ref<HTMLDivElement | null>(null)
 let view: EditorView | null = null
 const themeCompartment = new Compartment()
+const vimCompartment = new Compartment()
 let ignoreNextPropUpdate = false
 
 const darkSyntax = HighlightStyle.define([
@@ -275,6 +278,7 @@ onMounted(() => {
   const state = EditorState.create({
     doc: props.modelValue,
     extensions: [
+      vimCompartment.of(props.vimMode ? vim() : []),
       history(),
       drawSelection(),
       highlightActiveLine(),
@@ -312,6 +316,20 @@ watch(
     })
   }
 )
+
+watch(
+  () => props.vimMode,
+  (enabled) => {
+    if (!view) return
+    view.dispatch({
+      effects: vimCompartment.reconfigure(enabled ? vim() : []),
+    })
+  }
+)
+
+defineExpose({
+  focus: () => view?.focus(),
+})
 
 watch(
   () => props.noteId,

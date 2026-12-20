@@ -17,6 +17,7 @@ import {
 
 const THEME_KEY = 'casmurrus.theme'
 const MODE_KEY = 'casmurrus.editorMode'
+const VIM_KEY = 'casmurrus.vimMode'
 
 export const THEME_OPTIONS: {
   value: ThemeMode
@@ -61,7 +62,18 @@ export function useNotes() {
     (localStorage.getItem(MODE_KEY) as EditorMode | null) || 'split'
   const editorMode = ref<EditorMode>(initialMode)
 
+  const vimMode = ref<boolean>(localStorage.getItem(VIM_KEY) === 'true')
+
   let saveTimer: number | null = null
+
+  const setVimMode = (enabled: boolean) => {
+    vimMode.value = enabled
+    localStorage.setItem(VIM_KEY, String(enabled))
+  }
+
+  const toggleVimMode = () => {
+    setVimMode(!vimMode.value)
+  }
 
   const setTheme = (t: ThemeMode) => {
     theme.value = t
@@ -336,6 +348,18 @@ export function useNotes() {
     selectedId.value = id
   }
 
+  const selectRelativeNote = (delta: number) => {
+    const list = filteredNotes.value
+    if (list.length === 0) return
+    const currentIdx = list.findIndex((n) => n.id === selectedId.value)
+    if (currentIdx === -1) {
+      selectedId.value = list[0].id
+      return
+    }
+    const nextIdx = (currentIdx + delta + list.length) % list.length
+    selectedId.value = list[nextIdx].id
+  }
+
   return {
     workspaceRoot,
     notebooks,
@@ -350,6 +374,7 @@ export function useNotes() {
     errorMsg,
     theme,
     editorMode,
+    vimMode,
     commandPaletteOpen,
     allTags,
     statusCounts,
@@ -360,6 +385,8 @@ export function useNotes() {
     toggleTheme,
     setEditorMode,
     cycleEditorMode,
+    setVimMode,
+    toggleVimMode,
     updateActiveBody,
     updateActiveTitle,
     updateActiveStatus,
@@ -370,5 +397,6 @@ export function useNotes() {
     deleteActiveNote,
     createNotebook,
     selectNote,
+    selectRelativeNote,
   }
 }

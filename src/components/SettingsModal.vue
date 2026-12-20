@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Columns2, Eye, Folder, Keyboard, PenLine, X } from 'lucide-vue-next'
+import { Check, Columns2, Eye, Folder, Keyboard, PenLine, Terminal, X } from 'lucide-vue-next'
 import type { EditorMode, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
 
@@ -7,6 +7,7 @@ defineProps<{
   open: boolean
   theme: ThemeMode
   editorMode: EditorMode
+  vimMode: boolean
   workspaceRoot: string
 }>()
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'set-theme', theme: ThemeMode): void
   (e: 'set-mode', mode: EditorMode): void
+  (e: 'set-vim', enabled: boolean): void
 }>()
 
 const themePreviews: Record<
@@ -62,6 +64,8 @@ const shortcuts = [
   { keys: 'Ctrl + K', label: 'Busca rápida e comandos' },
   { keys: 'Ctrl + N', label: 'Criar nova nota' },
   { keys: 'Ctrl + E', label: 'Alternar Editor / Split / Preview' },
+  { keys: 'Ctrl + 1 / 2 / 3', label: 'Focar Sidebar / Lista / Editor' },
+  { keys: 'Alt + J / K', label: 'Próxima / nota anterior' },
   { keys: 'Ctrl + ,', label: 'Abrir configurações' },
 ]
 </script>
@@ -162,6 +166,31 @@ const shortcuts = [
               >
                 <Eye :size="15" />
                 <span>Preview</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3>Editor</h3>
+            <div class="settings-toggle-row">
+              <div class="settings-toggle-info">
+                <span class="settings-toggle-title">
+                  <Terminal :size="14" style="vertical-align: -2px; margin-right: 6px" />
+                  Modo Vim
+                </span>
+                <span class="settings-toggle-desc">
+                  Habilita navegação e edição estilo Vim dentro do editor (<code>hjkl</code>, <code>i</code>, <code>v</code>, <code>/</code>, <code>:</code>).
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="vimMode"
+                class="toggle-switch"
+                :class="{ on: vimMode }"
+                @click="emit('set-vim', !vimMode)"
+              >
+                <span class="toggle-thumb"></span>
               </button>
             </div>
           </section>

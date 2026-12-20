@@ -29,6 +29,10 @@ const newNotebookName = ref('')
 const newTagText = ref('')
 const settingsOpen = ref(false)
 
+const sidebarEl = ref<HTMLElement | null>(null)
+const noteListEl = ref<HTMLElement | null>(null)
+const editorRef = ref<InstanceType<typeof MarkdownEditor> | null>(null)
+
 const renderedHtml = computed(() =>
   store.activeNote.value ? renderMarkdown(store.activeNote.value.body) : ''
 )
@@ -68,10 +72,82 @@ const submitNewTag = () => {
   newTagText.value = ''
 }
 
+const focusPane = (pane: 'sidebar' | 'list' | 'editor') => {
+  if (pane === 'sidebar') {
+    const target = sidebarEl.value?.querySelector<HTMLButtonElement>('.nav-item.active, .nav-item')
+    target?.focus()
+  } else if (pane === 'list') {
+    const target = noteListEl.value?.querySelector<HTMLButtonElement>('.note-card.selected, .note-card')
+    target?.focus()
+  } else {
+    if (store.editorMode.value === 'preview') {
+      store.setEditorMode('edit')
+    }
+    editorRef.value?.focus()
+  }
+}
+
+const handleNoteListKeydown = (e: KeyboardEvent) => {
+  const tag = (e.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  if (e.key === 'j' || e.key === 'ArrowDown') {
+    e.preventDefault()
+    store.selectRelativeNote(1)
+    requestAnimationFrame(() => {
+      noteListEl.value?.querySelector<HTMLButtonElement>('.note-card.selected')?.focus()
+    })
+  } else if (e.key === 'k' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    store.selectRelativeNote(-1)
+    requestAnimationFrame(() => {
+      noteListEl.value?.querySelector<HTMLButtonElement>('.note-card.selected')?.focus()
+    })
+  } else if (e.key === 'Enter' || e.key === 'l' || e.key === 'ArrowRight') {
+    e.preventDefault()
+    focusPane('editor')
+  } else if (e.key === 'h' || e.key === 'ArrowLeft') {
+    e.preventDefault()
+    focusPane('sidebar')
+  }
+}
+
+const handleSidebarKeydown = (e: KeyboardEvent) => {
+  const tag = (e.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT') return
+  const buttons = Array.from(
+    sidebarEl.value?.querySelectorAll<HTMLButtonElement>('.nav-item') || []
+  )
+  const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  if (e.key === 'j' || e.key === 'ArrowDown') {
+    e.preventDefault()
+    const next = buttons[(idx + 1) % Math.max(1, buttons.length)]
+    next?.focus()
+  } else if (e.key === 'k' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const prev = buttons[(idx - 1 + Math.max(1, buttons.length)) % Math.max(1, buttons.length)]
+    prev?.focus()
+  } else if (e.key === 'l' || e.key === 'ArrowRight') {
+    e.preventDefault()
+    focusPane('list')
+  }
+}
+
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && settingsOpen.value) {
     settingsOpen.value = false
     return
+  }
+  if (e.altKey && !e.ctrlKey && !e.metaKey) {
+    const key = e.key.toLowerCase()
+    if (key === 'j' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      store.selectRelativeNote(1)
+      return
+    } else if (key === 'k' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      store.selectRelativeNote(-1)
+      return
+    }
   }
   const mod = e.ctrlKey || e.metaKey
   if (!mod) return
@@ -89,6 +165,15 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   } else if (e.key.toLowerCase() === 'e') {
     e.preventDefault()
     store.cycleEditorMode()
+  } else if (e.key === '1') {
+    e.preventDefault()
+    focusPane('sidebar')
+  } else if (e.key === '2') {
+    e.preventDefault()
+    focusPane('list')
+  } else if (e.key === '3') {
+    e.preventDefault()
+    focusPane('editor')
   }
 }
 
@@ -105,7 +190,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell">
     <!-- Sidebar -->
-    <aside class="sidebar">
+    <aside ref="sidebarEl" class="sidebar" @keydown="handleSidebarKeydown">
       <div class="brand">
         <div class="brand-mark">
           <Feather :size="16" />
@@ -264,7 +349,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div class="note-list">
+      <div ref="noteListEl" class="note-list" @keydown="handleNoteListKeydown">
         <div v-if="store.loading.value" class="list-empty">
           Carregando notas...
         </div>
@@ -334,6 +419,15 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="editor-actions">
+            <button
+              v-if="store.vimMode.value"
+              class="vim-badge"
+              title="Modo Vim ativo (clique para desativar)"
+              @click="store.toggleVimMode"
+            >
+              VIM
+            </button>
+
             <span class="save-pill" :class="store.saveState.value">
               {{
                 store.saveState.value === 'saving'
@@ -449,9 +543,11 @@ onBeforeUnmount(() => {
             class="split-editor"
           >
             <MarkdownEditor
+              ref="editorRef"
               :model-value="store.activeNote.value.body"
               :note-id="store.activeNote.value.id"
               :theme="store.theme.value"
+              :vim-mode="store.vimMode.value"
               @update:model-value="store.updateActiveBody"
             />
           </div>
@@ -482,21 +578,25 @@ onBeforeUnmount(() => {
     <CommandPalette
       :open="store.commandPaletteOpen.value"
       :notes="store.notes.value"
+      :vim-mode="store.vimMode.value"
       @close="store.commandPaletteOpen.value = false"
       @select="store.selectNote"
       @create="store.createNote"
       @set-theme="store.setTheme"
       @cycle-mode="store.cycleEditorMode"
+      @toggle-vim="store.toggleVimMode"
     />
 
     <SettingsModal
       :open="settingsOpen"
       :theme="store.theme.value"
       :editor-mode="store.editorMode.value"
+      :vim-mode="store.vimMode.value"
       :workspace-root="store.workspaceRoot.value"
       @close="settingsOpen = false"
       @set-theme="store.setTheme"
       @set-mode="store.setEditorMode"
+      @set-vim="store.setVimMode"
     />
   </div>
 </template>

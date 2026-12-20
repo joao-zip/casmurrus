@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { FileText, Plus, Search, SunMoon, Columns2 } from 'lucide-vue-next'
+import { FileText, Plus, Search, SunMoon, Columns2, Terminal } from 'lucide-vue-next'
 import type { Note, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
 
 const props = defineProps<{
   open: boolean
   notes: Note[]
+  vimMode: boolean
 }>()
 
 const emit = defineEmits<{
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   (e: 'create'): void
   (e: 'set-theme', theme: ThemeMode): void
   (e: 'cycle-mode'): void
+  (e: 'toggle-vim'): void
 }>()
 
 const query = ref('')
@@ -46,6 +48,13 @@ const items = computed<PaletteItem[]>(() => {
       title: 'Alternar modo (Editor / Split / Preview)',
       subtitle: 'Atalho: Ctrl+E',
       action: () => emit('cycle-mode'),
+    },
+    {
+      id: '__vim',
+      kind: 'action',
+      title: props.vimMode ? 'Desativar Modo Vim' : 'Ativar Modo Vim',
+      subtitle: 'Atalhos Vim no editor (hjkl, i, Esc, :, /)',
+      action: () => emit('toggle-vim'),
     },
     ...THEME_OPTIONS.map((opt) => ({
       id: `__theme_${opt.value}`,
@@ -165,9 +174,11 @@ const onKeydown = (e: KeyboardEvent) => {
                   ? FileText
                   : item.id === '__new'
                     ? Plus
-                    : item.id.startsWith('__theme_')
-                      ? SunMoon
-                      : Columns2
+                    : item.id === '__vim'
+                      ? Terminal
+                      : item.id.startsWith('__theme_')
+                        ? SunMoon
+                        : Columns2
               "
               :size="15"
               class="palette-item-icon"
