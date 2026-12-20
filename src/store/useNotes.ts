@@ -292,6 +292,52 @@ export function useNotes() {
     }
   }
 
+  const appendTaskToActive = (text: string) => {
+    const note = activeNote.value
+    const trimmed = text.trim()
+    if (!note || !trimmed) return
+    const needsNewline = note.body.length > 0 && !note.body.endsWith('\n')
+    note.body = `${note.body}${needsNewline ? '\n' : ''}- [ ] ${trimmed}\n`
+    note.modifiedMs = Date.now()
+    void persistNote(note)
+  }
+
+  const createTodoList = async () => {
+    const notebook =
+      filter.value.kind === 'notebook' ? filter.value.name : ''
+    const title = 'Lista de tarefas'
+    let slug = `${slugify(title)}-${Date.now().toString(36).slice(-4)}`
+    let id = notebook ? `${notebook}/${slug}.md` : `${slug}.md`
+    while (notes.value.some((n) => n.id === id)) {
+      slug = `${slugify(title)}-${Math.random().toString(36).slice(2, 6)}`
+      id = notebook ? `${notebook}/${slug}.md` : `${slug}.md`
+    }
+
+    const nowIso = new Date().toISOString()
+    const meta = {
+      title,
+      status: 'active' as NoteStatus,
+      tags: ['tarefas'],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }
+    const body = `# Lista de tarefas\n\n`
+    const raw = serializeNote(meta, body)
+
+    const modMs = await apiSaveNote(id, raw)
+    const note: Note = {
+      id,
+      notebook,
+      slug,
+      meta,
+      body,
+      raw,
+      modifiedMs: modMs,
+    }
+    notes.value.unshift(note)
+    selectedId.value = note.id
+  }
+
   const createNote = async () => {
     const notebook =
       filter.value.kind === 'notebook' ? filter.value.name : ''
@@ -409,6 +455,8 @@ export function useNotes() {
     addTagToActive,
     removeTagFromActive,
     moveActiveToNotebook,
+    appendTaskToActive,
+    createTodoList,
     createNote,
     deleteActiveNote,
     createNotebook,

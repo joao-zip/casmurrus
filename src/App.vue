@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import {
+  ArrowLeft,
   BookOpen,
+  CheckSquare,
   Columns2,
   Eye,
   Feather,
@@ -34,6 +36,35 @@ const newNotebookOpen = ref(false)
 const newNotebookName = ref('')
 const newTagText = ref('')
 const settingsOpen = ref(false)
+const isMobile = ref(typeof window !== 'undefined' && window.innerWidth < 768)
+const mobileView = ref<'list' | 'note'>('list')
+const quickTaskText = ref('')
+
+const updateIsMobile = () => {
+  isMobile.value = window.innerWidth < 768
+}
+
+const openNote = (id: string) => {
+  store.selectNote(id)
+  if (isMobile.value) {
+    mobileView.value = 'note'
+    if (store.editorMode.value === 'split') {
+      store.setEditorMode('preview')
+    }
+  }
+}
+
+const handleCreateMobileTodo = async () => {
+  await store.createTodoList()
+  mobileView.value = 'note'
+  store.setEditorMode('preview')
+}
+
+const submitQuickTask = () => {
+  if (!quickTaskText.value.trim()) return
+  store.appendTaskToActive(quickTaskText.value)
+  quickTaskText.value = ''
+}
 
 const sidebarEl = ref<HTMLElement | null>(null)
 const noteListEl = ref<HTMLElement | null>(null)
@@ -239,10 +270,13 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
 
 onMounted(() => {
   void store.load()
+  updateIsMobile()
+  window.addEventListener('resize', updateIsMobile)
   window.addEventListener('keydown', handleGlobalKeydown)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateIsMobile)
   window.removeEventListener('keydown', handleGlobalKeydown)
 })
 </script>
@@ -251,8 +285,12 @@ onBeforeUnmount(() => {
   <div
     class="app-shell"
     :class="{
-      'focus-mode': store.focusMode.value,
-      'sidebar-collapsed': !store.sidebarOpen.value && !store.focusMode.value,
+      'focus-mode': !isMobile && store.focusMode.value,
+      'sidebar-collapsed':
+        !isMobile && !store.sidebarOpen.value && !store.focusMode.value,
+      'is-mobile': isMobile,
+      'mobile-view-note': isMobile && mobileView === 'note',
+      'mobile-view-list': isMobile && mobileView === 'list',
     }"
   >
     <!-- Sidebar -->
@@ -478,14 +516,73 @@ onBeforeUnmount(() => {
     <!-- Note List Pane -->
     <section v-show="!store.focusMode.value" class="note-list-pane">
       <header class="list-header">
+        <div v-if="isMobile" class="mobile-brand-row">
+          <div class="mobile-brand">
+            <span class="brand-mark"><Feather :size="15" /></span>
+            <span class="brand-name">Casmurrus</span>
+          </div>
+          <div class="mobile-brand-actions">
+            <button
+              class="btn-todo-sm"
+              title="Nova lista de tarefas"
+              @click="handleCreateMobileTodo"
+            >
+              <CheckSquare :size="14" />
+              <span>Lista</span>
+            </button>
+            <button
+              class="icon-btn"
+              title="Configurações"
+              @click="settingsOpen = true"
+            >
+              <Settings :size="16" />
+            </button>
+          </div>
+        </div>
         <div class="list-title-row">
           <h2>{{ store.filterHeading.value }}</h2>
           <button
             class="btn-primary-sm"
             title="Nova nota (Ctrl+N)"
-            @click="store.createNote"
+            @click="store.createNote().then(() => { if (isMobile) mobileView = 'note' })"
           >
             <Plus :size="15" />
+          </button>
+        </div>
+        <div v-if="isMobile" class="mobile-chips">
+          <button
+            class="mobile-chip"
+            :class="{ active: store.filter.value.kind === 'all' }"
+            @click="store.filter.value = { kind: 'all' }"
+          >
+            Todas
+          </button>
+          <button
+            v-for="st in STATUS_OPTIONS.filter((s) => s.value !== 'none')"
+            :key="st.value"
+            class="mobile-chip"
+            :class="{
+              active:
+                store.filter.value.kind === 'status' &&
+                store.filter.value.status === st.value,
+            }"
+            @click="store.filter.value = { kind: 'status', status: st.value }"
+          >
+            <span class="status-dot" :style="{ backgroundColor: st.color }"></span>
+            {{ st.label }}
+          </button>
+          <button
+            v-for="nb in store.notebooks.value"
+            :key="nb"
+            class="mobile-chip"
+            :class="{
+              active:
+                store.filter.value.kind === 'notebook' &&
+                store.filter.value.name === nb,
+            }"
+            @click="store.filter.value = { kind: 'notebook', name: nb }"
+          >
+            {{ nb }}
           </button>
         </div>
         <div class="search-box">
@@ -521,7 +618,7 @@ onBeforeUnmount(() => {
           :key="note.id"
           class="note-card"
           :class="{ selected: note.id === store.selectedId.value }"
-          @click="store.selectNote(note.id)"
+          @click="openNote(note.id)"
         >
           <div class="note-card-top">
             <span
@@ -561,6 +658,14 @@ onBeforeUnmount(() => {
     <main class="editor-pane">
       <template v-if="store.activeNote.value">
         <header class="editor-topbar">
+          <button
+            v-if="isMobile"
+            class="icon-btn mobile-back-btn"
+            title="Voltar para notas"
+            @click="mobileView = 'list'"
+          >
+            <ArrowLeft :size="18" />
+          </button>
           <div class="editor-title-group">
             <input
               :value="store.activeNote.value.meta.title"
@@ -716,6 +821,28 @@ onBeforeUnmount(() => {
             @toggle-task="onToggleTask"
           />
         </div>
+
+        <form
+          v-if="isMobile && store.editorMode.value === 'preview'"
+          class="mobile-quick-task"
+          @submit.prevent="submitQuickTask"
+        >
+          <CheckSquare :size="16" class="quick-task-icon" />
+          <input
+            v-model="quickTaskText"
+            type="text"
+            placeholder="Adicionar tarefa..."
+            class="quick-task-input"
+          />
+          <button
+            type="submit"
+            class="btn-primary-sm"
+            :disabled="!quickTaskText.trim()"
+            title="Adicionar tarefa"
+          >
+            <Plus :size="16" />
+          </button>
+        </form>
       </template>
 
       <div v-else class="empty-stage">

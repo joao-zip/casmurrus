@@ -1805,6 +1805,161 @@ select option {
   box-shadow: var(--shadow);
 }
 
+/* Mobile Companion Mode (< 768px) */
+.mobile-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-brand-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-todo-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 0 2px;
+  scrollbar-width: none;
+}
+
+.mobile-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.mobile-chip.active {
+  background: var(--bg-active);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.mobile-quick-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}
+
+.quick-task-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.quick-task-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 14px;
+  outline: none;
+}
+
+.quick-task-input:focus {
+  border-color: var(--accent);
+}
+
+@media (max-width: 767px) {
+  .app-shell,
+  .app-shell.sidebar-collapsed,
+  .app-shell.focus-mode {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell.is-mobile .sidebar,
+  .app-shell.is-mobile .sidebar-rail {
+    display: none !important;
+  }
+
+  .app-shell.mobile-view-list .editor-pane {
+    display: none;
+  }
+
+  .app-shell.mobile-view-note .note-list-pane {
+    display: none;
+  }
+
+  .note-list-pane {
+    border-right: none;
+  }
+
+  .note-card {
+    padding: 13px 12px;
+  }
+
+  .editor-topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .save-pill {
+    display: none;
+  }
+
+  .workspace-split.mode-split {
+    grid-template-columns: 1fr;
+  }
+
+  .split-preview {
+    padding: 18px 18px 28px;
+  }
+
+  .markdown-body .task-list-item input {
+    width: 19px;
+    height: 19px;
+    margin-right: 10px;
+    vertical-align: -3px;
+  }
+
+  .markdown-body .task-list-item {
+    padding: 5px 0;
+  }
+}
+
 /* Empty Stage */
 .empty-stage {
   flex: 1;
