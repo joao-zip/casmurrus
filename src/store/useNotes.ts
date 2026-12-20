@@ -18,6 +18,7 @@ import {
 const THEME_KEY = 'casmurrus.theme'
 const MODE_KEY = 'casmurrus.editorMode'
 const VIM_KEY = 'casmurrus.vimMode'
+const SIDEBAR_KEY = 'casmurrus.sidebarOpen'
 
 export const THEME_OPTIONS: {
   value: ThemeMode
@@ -64,11 +65,17 @@ export function useNotes() {
 
   const vimMode = ref<boolean>(localStorage.getItem(VIM_KEY) === 'true')
   const focusMode = ref(false)
+  const sidebarOpen = ref<boolean>(localStorage.getItem(SIDEBAR_KEY) !== 'false')
 
   let saveTimer: number | null = null
 
   const toggleFocusMode = () => {
     focusMode.value = !focusMode.value
+  }
+
+  const toggleSidebar = () => {
+    sidebarOpen.value = !sidebarOpen.value
+    localStorage.setItem(SIDEBAR_KEY, String(sidebarOpen.value))
   }
 
   const setVimMode = (enabled: boolean) => {
@@ -381,6 +388,7 @@ export function useNotes() {
     editorMode,
     vimMode,
     focusMode,
+    sidebarOpen,
     commandPaletteOpen,
     allTags,
     statusCounts,
@@ -394,6 +402,7 @@ export function useNotes() {
     setVimMode,
     toggleVimMode,
     toggleFocusMode,
+    toggleSidebar,
     updateActiveBody,
     updateActiveTitle,
     updateActiveStatus,

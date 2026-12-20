@@ -1551,6 +1551,62 @@ select {
   color: var(--accent);
 }
 
+/* Collapsible Sidebar & Icon Rail */
+.app-shell.sidebar-collapsed {
+  grid-template-columns: 52px 272px 1fr;
+}
+
+.brand-collapse-btn {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  color: var(--text-muted);
+}
+
+.sidebar-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.rail-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.rail-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.rail-btn.active {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+
+.rail-sep {
+  width: 22px;
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
 /* Empty Stage */
 .empty-stage {
   flex: 1;

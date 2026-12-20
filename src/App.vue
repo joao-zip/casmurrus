@@ -10,6 +10,8 @@ import {
   Hash,
   Maximize2,
   Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenLine,
   Plus,
   Search,
@@ -178,6 +180,11 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key.toLowerCase() === 'f' && e.shiftKey) {
     e.preventDefault()
     store.toggleFocusMode()
+  } else if (e.key === '\\') {
+    e.preventDefault()
+    if (!store.focusMode.value) {
+      store.toggleSidebar()
+    }
   } else if (e.key.toLowerCase() === 'k') {
     e.preventDefault()
     settingsOpen.value = false
@@ -215,10 +222,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'focus-mode': store.focusMode.value }">
+  <div
+    class="app-shell"
+    :class="{
+      'focus-mode': store.focusMode.value,
+      'sidebar-collapsed': !store.sidebarOpen.value && !store.focusMode.value,
+    }"
+  >
     <!-- Sidebar -->
     <aside
-      v-show="!store.focusMode.value"
+      v-show="!store.focusMode.value && store.sidebarOpen.value"
       ref="sidebarEl"
       class="sidebar"
       @keydown="handleSidebarKeydown"
@@ -228,6 +241,13 @@ onBeforeUnmount(() => {
           <Feather :size="16" />
         </div>
         <span class="brand-name">Casmurrus</span>
+        <button
+          class="icon-btn brand-collapse-btn"
+          title="Recolher menu lateral (Ctrl+\)"
+          @click="store.toggleSidebar"
+        >
+          <PanelLeftClose :size="15" />
+        </button>
       </div>
 
       <nav class="sidebar-scroll">
@@ -349,6 +369,84 @@ onBeforeUnmount(() => {
           <Settings :size="16" />
         </button>
       </div>
+    </aside>
+
+    <!-- Collapsed Sidebar Icon Rail -->
+    <aside
+      v-show="!store.focusMode.value && !store.sidebarOpen.value"
+      class="sidebar-rail"
+      aria-label="Barra lateral recolhida"
+    >
+      <button
+        class="rail-btn"
+        title="Expandir menu lateral (Ctrl+\)"
+        @click="store.toggleSidebar"
+      >
+        <PanelLeftOpen :size="16" />
+      </button>
+
+      <div class="rail-sep"></div>
+
+      <button
+        class="rail-btn"
+        :class="{ active: store.filter.value.kind === 'all' }"
+        title="Todas as notas"
+        @click="store.filter.value = { kind: 'all' }"
+      >
+        <BookOpen :size="16" />
+      </button>
+
+      <button
+        class="rail-btn"
+        :class="{ active: store.filter.value.kind === 'status' }"
+        title="Filtrar por status"
+        @click="store.toggleSidebar"
+      >
+        <span
+          class="status-dot"
+          :style="{
+            backgroundColor:
+              store.filter.value.kind === 'status'
+                ? statusColor(store.filter.value.status)
+                : '#4ade80',
+          }"
+        ></span>
+      </button>
+
+      <button
+        class="rail-btn"
+        :class="{ active: store.filter.value.kind === 'notebook' }"
+        title="Notebooks"
+        @click="store.toggleSidebar"
+      >
+        <Folder :size="16" />
+      </button>
+
+      <button
+        class="rail-btn"
+        :class="{ active: store.filter.value.kind === 'tag' }"
+        title="Tags"
+        @click="store.toggleSidebar"
+      >
+        <Hash :size="16" />
+      </button>
+
+      <div class="rail-spacer"></div>
+
+      <button
+        class="rail-btn"
+        title="Busca rápida (Ctrl+K)"
+        @click="store.commandPaletteOpen.value = true"
+      >
+        <Search :size="16" />
+      </button>
+      <button
+        class="rail-btn"
+        title="Configurações (Ctrl+,)"
+        @click="settingsOpen = true"
+      >
+        <Settings :size="16" />
+      </button>
     </aside>
 
     <!-- Note List Pane -->
@@ -628,6 +726,7 @@ onBeforeUnmount(() => {
       :notes="store.notes.value"
       :vim-mode="store.vimMode.value"
       :focus-mode="store.focusMode.value"
+      :sidebar-open="store.sidebarOpen.value"
       @close="store.commandPaletteOpen.value = false"
       @select="store.selectNote"
       @create="store.createNote"
@@ -635,6 +734,7 @@ onBeforeUnmount(() => {
       @cycle-mode="store.cycleEditorMode"
       @toggle-vim="store.toggleVimMode"
       @toggle-focus="store.toggleFocusMode"
+      @toggle-sidebar="store.toggleSidebar"
     />
 
     <SettingsModal

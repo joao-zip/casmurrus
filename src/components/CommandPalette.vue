@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { FileText, Plus, Search, SunMoon, Columns2, Terminal, Maximize2 } from 'lucide-vue-next'
+import { FileText, Plus, Search, SunMoon, Columns2, Terminal, Maximize2, PanelLeft } from 'lucide-vue-next'
 import type { Note, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
 
@@ -9,6 +9,7 @@ const props = defineProps<{
   notes: Note[]
   vimMode: boolean
   focusMode: boolean
+  sidebarOpen: boolean
 }>()
 
 const emit = defineEmits<{
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   (e: 'cycle-mode'): void
   (e: 'toggle-vim'): void
   (e: 'toggle-focus'): void
+  (e: 'toggle-sidebar'): void
 }>()
 
 const query = ref('')
@@ -50,6 +52,13 @@ const items = computed<PaletteItem[]>(() => {
       title: 'Alternar modo (Editor / Split / Preview)',
       subtitle: 'Atalho: Ctrl+E',
       action: () => emit('cycle-mode'),
+    },
+    {
+      id: '__sidebar',
+      kind: 'action',
+      title: props.sidebarOpen ? 'Ocultar menu lateral' : 'Mostrar menu lateral',
+      subtitle: 'Atalho: Ctrl+\\',
+      action: () => emit('toggle-sidebar'),
     },
     {
       id: '__focus',
@@ -183,13 +192,15 @@ const onKeydown = (e: KeyboardEvent) => {
                   ? FileText
                   : item.id === '__new'
                     ? Plus
-                    : item.id === '__focus'
-                      ? Maximize2
-                      : item.id === '__vim'
-                        ? Terminal
-                        : item.id.startsWith('__theme_')
-                          ? SunMoon
-                          : Columns2
+                    : item.id === '__sidebar'
+                      ? PanelLeft
+                      : item.id === '__focus'
+                        ? Maximize2
+                        : item.id === '__vim'
+                          ? Terminal
+                          : item.id.startsWith('__theme_')
+                            ? SunMoon
+                            : Columns2
               "
               :size="15"
               class="palette-item-icon"
