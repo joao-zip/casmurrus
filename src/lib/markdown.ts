@@ -1,6 +1,126 @@
 import MarkdownIt from 'markdown-it'
 import taskLists from 'markdown-it-task-lists'
 import hljs from 'highlight.js'
+import katex from 'katex'
+
+function renderKatex(tex: string, displayMode: boolean): string {
+  try {
+    return katex.renderToString(tex, {
+      displayMode,
+      throwOnError: false,
+      strict: 'ignore',
+    })
+  } catch {
+    return `<span class="katex-error">${tex}</span>`
+  }
+}
+
+/**
+ * Lightweight markdown-it plugin for KaTeX inline ($...$) and block ($$...$$) math.
+ */
+function katexPlugin(md: MarkdownIt): void {
+  // Inline math: $...$
+  md.inline.ruler.after('escape', 'math_inline', (state, silent) => {
+    const start = state.pos
+    if (state.src[start] !== '$') return false
+    if (state.src[start + 1] === '$') return false // handled by block rule or double-dollar inline
+
+    // Disallow opening space after $
+    const next = state.src[start + 1]
+    if (!next || /\s/.test(next)) return false
+
+    let match = start + 1
+    while (match < state.posMax) {
+      if (state.src[match] === '\\') {
+        match += 2
+        continue
+      }
+      if (state.src[match] === '$') {
+        break
+      }
+      match++
+    }
+
+    if (match >= state.posMax || state.src[match] !== '$') return false
+    if (match === start + 1) return false
+
+    // Disallow closing space before $
+    if (/\s/.test(state.src[match - 1])) return false
+    // Avoid matching prices like "$10 e $20" where closing $ is followed by a digit
+    if (match + 1 < state.posMax && /\d/.test(state.src[match + 1])) return false
+
+    if (!silent) {
+      const token = state.push('math_inline', 'math', 0)
+      token.markup = '$'
+      token.content = state.src.slice(start + 1, match)
+    }
+
+    state.pos = match + 1
+    return true
+  })
+
+  // Block math: $$ ... $$
+  md.block.ruler.after('blockquote', 'math_block', (state, startLine, endLine, silent) => {
+    let pos = state.bMarks[startLine] + state.tShift[startLine]
+    let max = state.eMarks[startLine]
+
+    if (pos + 2 > max) return false
+    if (state.src.slice(pos, pos + 2) !== '$$') return false
+
+    pos += 2
+    let firstLine = state.src.slice(pos, max)
+    let nextLine = startLine
+    let haveEndMarker = false
+    let lastLine = ''
+
+    // Single-line $$ ... $$
+    if (firstLine.trim().endsWith('$$') && firstLine.trim().length > 2) {
+      firstLine = firstLine.trim().slice(0, -2)
+      haveEndMarker = true
+    } else if (firstLine.trim() === '$$') {
+      firstLine = ''
+      haveEndMarker = true
+    }
+
+    while (!haveEndMarker) {
+      nextLine++
+      if (nextLine >= endLine) break
+      pos = state.bMarks[nextLine] + state.tShift[nextLine]
+      max = state.eMarks[nextLine]
+      if (pos < max && state.tShift[nextLine] < state.blkIndent) break
+
+      const line = state.src.slice(pos, max)
+      if (line.trim().endsWith('$$')) {
+        lastLine = line.trim().slice(0, -2)
+        haveEndMarker = true
+      }
+    }
+
+    if (!haveEndMarker) return false
+    if (silent) return true
+
+    state.line = nextLine + 1
+    const token = state.push('math_block', 'math', 0)
+    token.block = true
+    token.map = [startLine, state.line]
+    token.markup = '$$'
+
+    if (nextLine === startLine) {
+      token.content = firstLine.trim()
+    } else {
+      const middle = state.getLines(startLine + 1, nextLine, state.tShift[startLine], true)
+      token.content = [firstLine, middle, lastLine].join('\n').trim()
+    }
+
+    return true
+  })
+
+  md.renderer.rules.math_inline = (tokens, idx) =>
+    renderKatex(tokens[idx].content, false)
+
+  md.renderer.rules.math_block = (tokens, idx) =>
+    `<div class="katex-block">${renderKatex(tokens[idx].content, true)}</div>\n`
+}
 
 const md = new MarkdownIt({
   html: false,
@@ -22,7 +142,22 @@ const md = new MarkdownIt({
   },
 })
 
+const defaultFence = md.renderer.rules.fence
+md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+  const token = tokens[idx]
+  const info = token.info.trim().split(/\s+/)[0]?.toLowerCase() || ''
+  if (info === 'mermaid') {
+    const encoded = encodeURIComponent(token.content.trim())
+    return `<div class="mermaid-block" data-mermaid="${encoded}"><pre class="mermaid-loading">Renderizando diagrama…</pre></div>\n`
+  }
+  if (defaultFence) {
+    return defaultFence(tokens, idx, options, env, self)
+  }
+  return self.renderToken(tokens, idx, options)
+}
+
 md.use(taskLists, { enabled: false, label: true })
+md.use(katexPlugin)
 
 export function renderMarkdown(source: string): string {
   return md.render(source || '')

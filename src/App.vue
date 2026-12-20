@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   BookOpen,
   Columns2,
@@ -16,11 +16,11 @@ import {
   X,
 } from 'lucide-vue-next'
 import MarkdownEditor from './components/MarkdownEditor.vue'
+import MarkdownPreview from './components/MarkdownPreview.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
-import { renderMarkdown } from './lib/markdown'
 import type { NoteStatus } from './types'
 
 const store = useNotes()
@@ -32,10 +32,32 @@ const settingsOpen = ref(false)
 const sidebarEl = ref<HTMLElement | null>(null)
 const noteListEl = ref<HTMLElement | null>(null)
 const editorRef = ref<InstanceType<typeof MarkdownEditor> | null>(null)
+const previewRef = ref<InstanceType<typeof MarkdownPreview> | null>(null)
 
-const renderedHtml = computed(() =>
-  store.activeNote.value ? renderMarkdown(store.activeNote.value.body) : ''
-)
+let syncingFrom: 'editor' | 'preview' | null = null
+let syncTimer: number | null = null
+
+const clearSyncLock = () => {
+  if (syncTimer !== null) window.clearTimeout(syncTimer)
+  syncTimer = window.setTimeout(() => {
+    syncingFrom = null
+    syncTimer = null
+  }, 80)
+}
+
+const onEditorScroll = (ratio: number) => {
+  if (store.editorMode.value !== 'split' || syncingFrom === 'preview') return
+  syncingFrom = 'editor'
+  previewRef.value?.setScrollRatio(ratio)
+  clearSyncLock()
+}
+
+const onPreviewScroll = (ratio: number) => {
+  if (store.editorMode.value !== 'split' || syncingFrom === 'editor') return
+  syncingFrom = 'preview'
+  editorRef.value?.setScrollRatio(ratio)
+  clearSyncLock()
+}
 
 const statusColor = (status: NoteStatus) =>
   STATUS_OPTIONS.find((s) => s.value === status)?.color || '#6c7280'
@@ -549,18 +571,20 @@ onBeforeUnmount(() => {
               :theme="store.theme.value"
               :vim-mode="store.vimMode.value"
               @update:model-value="store.updateActiveBody"
+              @scroll-sync="onEditorScroll"
             />
           </div>
 
-          <div
+          <MarkdownPreview
             v-show="
               store.editorMode.value === 'preview' ||
               store.editorMode.value === 'split'
             "
-            class="split-preview"
-          >
-            <article class="markdown-body" v-html="renderedHtml"></article>
-          </div>
+            ref="previewRef"
+            :content="store.activeNote.value.body"
+            :theme="store.theme.value"
+            @scroll-sync="onPreviewScroll"
+          />
         </div>
       </template>
 

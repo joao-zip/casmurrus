@@ -35,6 +35,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+  (e: 'scroll-sync', ratio: number): void
 }>()
 
 const container = ref<HTMLDivElement | null>(null)
@@ -272,6 +273,14 @@ function buildThemeExtension(mode: ThemeMode) {
   ]
 }
 
+const onEditorScroll = () => {
+  if (!view) return
+  const el = view.scrollDOM
+  const max = el.scrollHeight - el.clientHeight
+  const ratio = max > 0 ? el.scrollTop / max : 0
+  emit('scroll-sync', ratio)
+}
+
 onMounted(() => {
   if (!container.value) return
 
@@ -305,6 +314,7 @@ onMounted(() => {
     state,
     parent: container.value,
   })
+  view.scrollDOM.addEventListener('scroll', onEditorScroll, { passive: true })
 })
 
 watch(
@@ -329,6 +339,13 @@ watch(
 
 defineExpose({
   focus: () => view?.focus(),
+  setScrollRatio: (ratio: number) => {
+    if (!view) return
+    const el = view.scrollDOM
+    const max = el.scrollHeight - el.clientHeight
+    if (max <= 0) return
+    el.scrollTop = Math.max(0, Math.min(1, ratio)) * max
+  },
 })
 
 watch(
@@ -363,6 +380,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  view?.scrollDOM.removeEventListener('scroll', onEditorScroll)
   view?.destroy()
   view = null
 })
