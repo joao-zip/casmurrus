@@ -1,0 +1,50 @@
+export type NoteStatus = 'none' | 'active' | 'onHold' | 'completed' | 'dropped'
+
+export type EditorMode = 'edit' | 'split' | 'preview'
+
+export type ThemeMode = 'dark' | 'light'
+
+export interface NoteFrontmatter {
+  title: string
+  status: NoteStatus
+  tags: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Note {
+  /** Relative path inside the workspace, e.g. "Projetos/roadmap.md" */
+  id: string
+  /** Folder path, "" for root */
+  notebook: string
+  /** File stem without .md */
+  slug: string
+  /** Parsed frontmatter metadata */
+  meta: NoteFrontmatter
+  /** Markdown body without frontmatter */
+  body: string
+  /** Raw full file content (frontmatter + body) */
+  raw: string
+  /** Modified time in ms */
+  modifiedMs: number
+}
+
+export interface RawNoteFile {
+  id: string
+  notebook: string
+  slug: string
+  content: string
+  modified_ms: number
+}
+
+export interface WorkspaceSnapshot {
+  root: string
+  notebooks: string[]
+  notes: RawNoteFile[]
+}
+
+export type ActiveFilter =
+  | { kind: 'all' }
+  | { kind: 'notebook'; name: string }
+  | { kind: 'status'; status: NoteStatus }
+  | { kind: 'tag'; tag: string }

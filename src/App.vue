@@ -1,0 +1,485 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  BookOpen,
+  Columns2,
+  Eye,
+  Feather,
+  Folder,
+  FolderPlus,
+  Hash,
+  Moon,
+  PenLine,
+  Plus,
+  Search,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-vue-next'
+import MarkdownEditor from './components/MarkdownEditor.vue'
+import CommandPalette from './components/CommandPalette.vue'
+import { STATUS_OPTIONS, useNotes } from './store/useNotes'
+import { noteSnippet } from './lib/frontmatter'
+import { renderMarkdown } from './lib/markdown'
+import type { NoteStatus } from './types'
+
+const store = useNotes()
+const newNotebookOpen = ref(false)
+const newNotebookName = ref('')
+const newTagText = ref('')
+
+const renderedHtml = computed(() =>
+  store.activeNote.value ? renderMarkdown(store.activeNote.value.body) : ''
+)
+
+const statusColor = (status: NoteStatus) =>
+  STATUS_OPTIONS.find((s) => s.value === status)?.color || '#6c7280'
+
+const formatTime = (ms: number) => {
+  const diff = Date.now() - ms
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `${min}m`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h}h`
+  const d = Math.floor(h / 24)
+  if (d < 7) return `${d}d`
+  return new Date(ms).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+  })
+}
+
+const submitNewNotebook = async () => {
+  const name = newNotebookName.value.trim()
+  if (!name) {
+    newNotebookOpen.value = false
+    return
+  }
+  await store.createNotebook(name)
+  newNotebookName.value = ''
+  newNotebookOpen.value = false
+}
+
+const submitNewTag = () => {
+  if (!newTagText.value.trim()) return
+  store.addTagToActive(newTagText.value)
+  newTagText.value = ''
+}
+
+const handleGlobalKeydown = (e: KeyboardEvent) => {
+  const mod = e.ctrlKey || e.metaKey
+  if (!mod) return
+  if (e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    store.commandPaletteOpen.value = !store.commandPaletteOpen.value
+  } else if (e.key.toLowerCase() === 'n') {
+    e.preventDefault()
+    void store.createNote()
+  } else if (e.key.toLowerCase() === 'e') {
+    e.preventDefault()
+    store.cycleEditorMode()
+  }
+}
+
+onMounted(() => {
+  void store.load()
+  window.addEventListener('keydown', handleGlobalKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown)
+})
+</script>
+
+<template>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <Feather :size="16" />
+        </div>
+        <span class="brand-name">Casmurrus</span>
+      </div>
+
+      <nav class="sidebar-scroll">
+        <button
+          class="nav-item"
+          :class="{ active: store.filter.value.kind === 'all' }"
+          @click="store.filter.value = { kind: 'all' }"
+        >
+          <BookOpen :size="15" />
+          <span class="nav-label">Todas as notas</span>
+          <span class="nav-count">{{ store.notes.value.length }}</span>
+        </button>
+
+        <div class="nav-section">
+          <div class="nav-section-title">Status</div>
+          <button
+            v-for="st in STATUS_OPTIONS.filter((s) => s.value !== 'none')"
+            :key="st.value"
+            class="nav-item"
+            :class="{
+              active:
+                store.filter.value.kind === 'status' &&
+                store.filter.value.status === st.value,
+            }"
+            @click="store.filter.value = { kind: 'status', status: st.value }"
+          >
+            <span
+              class="status-dot"
+              :style="{ backgroundColor: st.color }"
+            ></span>
+            <span class="nav-label">{{ st.label }}</span>
+            <span class="nav-count">{{
+              store.statusCounts.value[st.value]
+            }}</span>
+          </button>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-title">
+            <span>Notebooks</span>
+            <button
+              class="icon-btn-xs"
+              title="Novo notebook"
+              @click="newNotebookOpen = !newNotebookOpen"
+            >
+              <FolderPlus :size="13" />
+            </button>
+          </div>
+
+          <form
+            v-if="newNotebookOpen"
+            class="inline-form"
+            @submit.prevent="submitNewNotebook"
+          >
+            <input
+              v-model="newNotebookName"
+              type="text"
+              class="inline-input"
+              placeholder="Nome do notebook..."
+              autofocus
+              @keydown.esc="newNotebookOpen = false"
+            />
+          </form>
+
+          <button
+            v-for="nb in store.notebooks.value"
+            :key="nb"
+            class="nav-item"
+            :class="{
+              active:
+                store.filter.value.kind === 'notebook' &&
+                store.filter.value.name === nb,
+            }"
+            @click="store.filter.value = { kind: 'notebook', name: nb }"
+          >
+            <Folder :size="15" />
+            <span class="nav-label">{{ nb }}</span>
+            <span class="nav-count">{{
+              store.notebookCounts.value[nb] || 0
+            }}</span>
+          </button>
+        </div>
+
+        <div v-if="store.allTags.value.length > 0" class="nav-section">
+          <div class="nav-section-title">Tags</div>
+          <button
+            v-for="item in store.allTags.value"
+            :key="item.tag"
+            class="nav-item"
+            :class="{
+              active:
+                store.filter.value.kind === 'tag' &&
+                store.filter.value.tag === item.tag,
+            }"
+            @click="store.filter.value = { kind: 'tag', tag: item.tag }"
+          >
+            <Hash :size="14" />
+            <span class="nav-label">{{ item.tag }}</span>
+            <span class="nav-count">{{ item.count }}</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button
+          class="footer-btn"
+          title="Busca rápida (Ctrl+K)"
+          @click="store.commandPaletteOpen.value = true"
+        >
+          <Search :size="14" />
+          <span>Buscar</span>
+          <kbd class="kbd-sm">Ctrl+K</kbd>
+        </button>
+        <button
+          class="icon-btn"
+          :title="
+            store.theme.value === 'dark' ? 'Tema claro' : 'Tema escuro'
+          "
+          @click="store.toggleTheme"
+        >
+          <Sun v-if="store.theme.value === 'dark'" :size="15" />
+          <Moon v-else :size="15" />
+        </button>
+      </div>
+    </aside>
+
+    <!-- Note List Pane -->
+    <section class="note-list-pane">
+      <header class="list-header">
+        <div class="list-title-row">
+          <h2>{{ store.filterHeading.value }}</h2>
+          <button
+            class="btn-primary-sm"
+            title="Nova nota (Ctrl+N)"
+            @click="store.createNote"
+          >
+            <Plus :size="15" />
+          </button>
+        </div>
+        <div class="search-box">
+          <Search :size="14" class="search-icon" />
+          <input
+            v-model="store.listSearch.value"
+            type="text"
+            placeholder="Filtrar notas..."
+          />
+          <button
+            v-if="store.listSearch.value"
+            class="search-clear"
+            @click="store.listSearch.value = ''"
+          >
+            <X :size="12" />
+          </button>
+        </div>
+      </header>
+
+      <div class="note-list">
+        <div v-if="store.loading.value" class="list-empty">
+          Carregando notas...
+        </div>
+        <div
+          v-else-if="store.filteredNotes.value.length === 0"
+          class="list-empty"
+        >
+          Nenhuma nota por aqui.
+        </div>
+
+        <button
+          v-for="note in store.filteredNotes.value"
+          :key="note.id"
+          class="note-card"
+          :class="{ selected: note.id === store.selectedId.value }"
+          @click="store.selectNote(note.id)"
+        >
+          <div class="note-card-top">
+            <span
+              class="status-dot"
+              :style="{ backgroundColor: statusColor(note.meta.status) }"
+            ></span>
+            <span class="note-card-title">{{
+              note.meta.title || note.slug
+            }}</span>
+            <span class="note-card-time">{{
+              formatTime(note.modifiedMs)
+            }}</span>
+          </div>
+          <p class="note-card-snippet">
+            {{ noteSnippet(note.body) || 'Nota vazia...' }}
+          </p>
+          <div
+            v-if="note.notebook || note.meta.tags.length > 0"
+            class="note-card-meta"
+          >
+            <span v-if="note.notebook" class="meta-nb">{{
+              note.notebook
+            }}</span>
+            <span
+              v-for="tag in note.meta.tags.slice(0, 3)"
+              :key="tag"
+              class="meta-tag"
+            >
+              #{{ tag }}
+            </span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Editor / Preview Pane -->
+    <main class="editor-pane">
+      <template v-if="store.activeNote.value">
+        <header class="editor-topbar">
+          <div class="editor-title-group">
+            <input
+              :value="store.activeNote.value.meta.title"
+              class="editor-title-input"
+              placeholder="Título da nota"
+              @input="
+                store.updateActiveTitle(
+                  ($event.target as HTMLInputElement).value
+                )
+              "
+            />
+          </div>
+
+          <div class="editor-actions">
+            <span class="save-pill" :class="store.saveState.value">
+              {{
+                store.saveState.value === 'saving'
+                  ? 'Salvando...'
+                  : store.saveState.value === 'error'
+                    ? 'Erro ao salvar'
+                    : 'Salvo'
+              }}
+            </span>
+
+            <div class="mode-toggle" role="group" aria-label="Modo de edição">
+              <button
+                :class="{ active: store.editorMode.value === 'edit' }"
+                title="Apenas Editor"
+                @click="store.setEditorMode('edit')"
+              >
+                <PenLine :size="14" />
+              </button>
+              <button
+                :class="{ active: store.editorMode.value === 'split' }"
+                title="Dividido (Editor + Preview)"
+                @click="store.setEditorMode('split')"
+              >
+                <Columns2 :size="14" />
+              </button>
+              <button
+                :class="{ active: store.editorMode.value === 'preview' }"
+                title="Apenas Preview"
+                @click="store.setEditorMode('preview')"
+              >
+                <Eye :size="14" />
+              </button>
+            </div>
+
+            <button
+              class="icon-btn danger"
+              title="Excluir nota"
+              @click="store.deleteActiveNote"
+            >
+              <Trash2 :size="15" />
+            </button>
+          </div>
+        </header>
+
+        <div class="metadata-bar">
+          <select
+            class="meta-select"
+            :value="store.activeNote.value.notebook"
+            title="Notebook"
+            @change="
+              store.moveActiveToNotebook(
+                ($event.target as HTMLSelectElement).value
+              )
+            "
+          >
+            <option value="">Sem notebook</option>
+            <option v-for="nb in store.notebooks.value" :key="nb" :value="nb">
+              {{ nb }}
+            </option>
+          </select>
+
+          <select
+            class="meta-select"
+            :value="store.activeNote.value.meta.status"
+            title="Status"
+            @change="
+              store.updateActiveStatus(
+                ($event.target as HTMLSelectElement).value as NoteStatus
+              )
+            "
+          >
+            <option
+              v-for="st in STATUS_OPTIONS"
+              :key="st.value"
+              :value="st.value"
+            >
+              {{ st.label }}
+            </option>
+          </select>
+
+          <div class="tags-editor">
+            <span
+              v-for="tag in store.activeNote.value.meta.tags"
+              :key="tag"
+              class="tag-chip"
+            >
+              #{{ tag }}
+              <button
+                class="tag-remove"
+                title="Remover tag"
+                @click="store.removeTagFromActive(tag)"
+              >
+                <X :size="10" />
+              </button>
+            </span>
+            <form class="tag-form" @submit.prevent="submitNewTag">
+              <input
+                v-model="newTagText"
+                type="text"
+                placeholder="+ tag"
+                class="tag-input"
+              />
+            </form>
+          </div>
+        </div>
+
+        <div class="workspace-split" :class="`mode-${store.editorMode.value}`">
+          <div
+            v-show="
+              store.editorMode.value === 'edit' ||
+              store.editorMode.value === 'split'
+            "
+            class="split-editor"
+          >
+            <MarkdownEditor
+              :model-value="store.activeNote.value.body"
+              :note-id="store.activeNote.value.id"
+              :theme="store.theme.value"
+              @update:model-value="store.updateActiveBody"
+            />
+          </div>
+
+          <div
+            v-show="
+              store.editorMode.value === 'preview' ||
+              store.editorMode.value === 'split'
+            "
+            class="split-preview"
+          >
+            <article class="markdown-body" v-html="renderedHtml"></article>
+          </div>
+        </div>
+      </template>
+
+      <div v-else class="empty-stage">
+        <Feather :size="36" class="empty-icon" />
+        <h3>Nenhuma nota selecionada</h3>
+        <p>Crie uma nova nota com <code>Ctrl+N</code> ou busque com <code>Ctrl+K</code>.</p>
+        <button class="btn-primary" @click="store.createNote">
+          <Plus :size="16" />
+          Nova nota
+        </button>
+      </div>
+    </main>
+
+    <CommandPalette
+      :open="store.commandPaletteOpen.value"
+      :notes="store.notes.value"
+      @close="store.commandPaletteOpen.value = false"
+      @select="store.selectNote"
+      @create="store.createNote"
+      @toggle-theme="store.toggleTheme"
+      @cycle-mode="store.cycleEditorMode"
+    />
+  </div>
+</template>
