@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { FileText, Plus, Search, SunMoon, Columns2, Terminal } from 'lucide-vue-next'
+import { FileText, Plus, Search, SunMoon, Columns2, Terminal, Maximize2 } from 'lucide-vue-next'
 import type { Note, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
 
@@ -8,6 +8,7 @@ const props = defineProps<{
   open: boolean
   notes: Note[]
   vimMode: boolean
+  focusMode: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   (e: 'set-theme', theme: ThemeMode): void
   (e: 'cycle-mode'): void
   (e: 'toggle-vim'): void
+  (e: 'toggle-focus'): void
 }>()
 
 const query = ref('')
@@ -48,6 +50,13 @@ const items = computed<PaletteItem[]>(() => {
       title: 'Alternar modo (Editor / Split / Preview)',
       subtitle: 'Atalho: Ctrl+E',
       action: () => emit('cycle-mode'),
+    },
+    {
+      id: '__focus',
+      kind: 'action',
+      title: props.focusMode ? 'Sair do Modo Foco' : 'Ativar Modo Foco',
+      subtitle: 'Atalho: Ctrl+Shift+F',
+      action: () => emit('toggle-focus'),
     },
     {
       id: '__vim',
@@ -174,11 +183,13 @@ const onKeydown = (e: KeyboardEvent) => {
                   ? FileText
                   : item.id === '__new'
                     ? Plus
-                    : item.id === '__vim'
-                      ? Terminal
-                      : item.id.startsWith('__theme_')
-                        ? SunMoon
-                        : Columns2
+                    : item.id === '__focus'
+                      ? Maximize2
+                      : item.id === '__vim'
+                        ? Terminal
+                        : item.id.startsWith('__theme_')
+                          ? SunMoon
+                          : Columns2
               "
               :size="15"
               class="palette-item-icon"

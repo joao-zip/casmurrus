@@ -63,8 +63,13 @@ export function useNotes() {
   const editorMode = ref<EditorMode>(initialMode)
 
   const vimMode = ref<boolean>(localStorage.getItem(VIM_KEY) === 'true')
+  const focusMode = ref(false)
 
   let saveTimer: number | null = null
+
+  const toggleFocusMode = () => {
+    focusMode.value = !focusMode.value
+  }
 
   const setVimMode = (enabled: boolean) => {
     vimMode.value = enabled
@@ -375,6 +380,7 @@ export function useNotes() {
     theme,
     editorMode,
     vimMode,
+    focusMode,
     commandPaletteOpen,
     allTags,
     statusCounts,
@@ -387,6 +393,7 @@ export function useNotes() {
     cycleEditorMode,
     setVimMode,
     toggleVimMode,
+    toggleFocusMode,
     updateActiveBody,
     updateActiveTitle,
     updateActiveStatus,

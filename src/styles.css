@@ -1528,6 +1528,29 @@ select {
   white-space: pre-wrap;
 }
 
+/* Focus / Zen Mode */
+.app-shell.focus-mode {
+  grid-template-columns: 1fr;
+}
+
+.app-shell.focus-mode .editor-topbar {
+  border-bottom-color: transparent;
+}
+
+.app-shell.focus-mode .workspace-split.mode-edit .cm-content {
+  margin: 0 auto;
+  max-width: 760px;
+}
+
+.app-shell.focus-mode .workspace-split.mode-edit .cm-scroller {
+  padding-top: 32px;
+}
+
+.icon-btn.active {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+
 /* Empty Stage */
 .empty-stage {
   flex: 1;

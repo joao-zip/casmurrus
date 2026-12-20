@@ -8,6 +8,8 @@ import {
   Folder,
   FolderPlus,
   Hash,
+  Maximize2,
+  Minimize2,
   PenLine,
   Plus,
   Search,
@@ -173,7 +175,10 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   }
   const mod = e.ctrlKey || e.metaKey
   if (!mod) return
-  if (e.key.toLowerCase() === 'k') {
+  if (e.key.toLowerCase() === 'f' && e.shiftKey) {
+    e.preventDefault()
+    store.toggleFocusMode()
+  } else if (e.key.toLowerCase() === 'k') {
     e.preventDefault()
     settingsOpen.value = false
     store.commandPaletteOpen.value = !store.commandPaletteOpen.value
@@ -210,9 +215,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'focus-mode': store.focusMode.value }">
     <!-- Sidebar -->
-    <aside ref="sidebarEl" class="sidebar" @keydown="handleSidebarKeydown">
+    <aside
+      v-show="!store.focusMode.value"
+      ref="sidebarEl"
+      class="sidebar"
+      @keydown="handleSidebarKeydown"
+    >
       <div class="brand">
         <div class="brand-mark">
           <Feather :size="16" />
@@ -342,7 +352,7 @@ onBeforeUnmount(() => {
     </aside>
 
     <!-- Note List Pane -->
-    <section class="note-list-pane">
+    <section v-show="!store.focusMode.value" class="note-list-pane">
       <header class="list-header">
         <div class="list-title-row">
           <h2>{{ store.filterHeading.value }}</h2>
@@ -485,6 +495,20 @@ onBeforeUnmount(() => {
             </div>
 
             <button
+              class="icon-btn"
+              :class="{ active: store.focusMode.value }"
+              :title="
+                store.focusMode.value
+                  ? 'Sair do Modo Foco (Ctrl+Shift+F)'
+                  : 'Modo Foco (Ctrl+Shift+F)'
+              "
+              @click="store.toggleFocusMode"
+            >
+              <Minimize2 v-if="store.focusMode.value" :size="15" />
+              <Maximize2 v-else :size="15" />
+            </button>
+
+            <button
               class="icon-btn danger"
               title="Excluir nota"
               @click="store.deleteActiveNote"
@@ -494,7 +518,7 @@ onBeforeUnmount(() => {
           </div>
         </header>
 
-        <div class="metadata-bar">
+        <div v-show="!store.focusMode.value" class="metadata-bar">
           <select
             class="meta-select"
             :value="store.activeNote.value.notebook"
@@ -603,12 +627,14 @@ onBeforeUnmount(() => {
       :open="store.commandPaletteOpen.value"
       :notes="store.notes.value"
       :vim-mode="store.vimMode.value"
+      :focus-mode="store.focusMode.value"
       @close="store.commandPaletteOpen.value = false"
       @select="store.selectNote"
       @create="store.createNote"
       @set-theme="store.setTheme"
       @cycle-mode="store.cycleEditorMode"
       @toggle-vim="store.toggleVimMode"
+      @toggle-focus="store.toggleFocusMode"
     />
 
     <SettingsModal
