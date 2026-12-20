@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import {
   BookOpen,
   Columns2,
@@ -23,6 +23,7 @@ import MarkdownEditor from './components/MarkdownEditor.vue'
 import MarkdownPreview from './components/MarkdownPreview.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import SettingsModal from './components/SettingsModal.vue'
+import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
 import type { NoteStatus } from './types'
@@ -65,6 +66,21 @@ const onPreviewScroll = (ratio: number) => {
 
 const statusColor = (status: NoteStatus) =>
   STATUS_OPTIONS.find((s) => s.value === status)?.color || '#6c7280'
+
+const notebookOptions = computed<SelectOption[]>(() => [
+  { value: '', label: 'Sem notebook', icon: 'folder' },
+  ...store.notebooks.value.map((nb) => ({
+    value: nb,
+    label: nb,
+    icon: 'folder' as const,
+  })),
+])
+
+const statusSelectOptions: SelectOption[] = STATUS_OPTIONS.map((st) => ({
+  value: st.value,
+  label: st.label,
+  color: st.color,
+}))
 
 const formatTime = (ms: number) => {
   const diff = Date.now() - ms
@@ -617,40 +633,21 @@ onBeforeUnmount(() => {
         </header>
 
         <div v-show="!store.focusMode.value" class="metadata-bar">
-          <select
-            class="meta-select"
-            :value="store.activeNote.value.notebook"
+          <ThemeSelect
+            :model-value="store.activeNote.value.notebook"
+            :options="notebookOptions"
             title="Notebook"
-            @change="
-              store.moveActiveToNotebook(
-                ($event.target as HTMLSelectElement).value
-              )
-            "
-          >
-            <option value="">Sem notebook</option>
-            <option v-for="nb in store.notebooks.value" :key="nb" :value="nb">
-              {{ nb }}
-            </option>
-          </select>
+            @update:model-value="(val) => store.moveActiveToNotebook(val)"
+          />
 
-          <select
-            class="meta-select"
-            :value="store.activeNote.value.meta.status"
+          <ThemeSelect
+            :model-value="store.activeNote.value.meta.status"
+            :options="statusSelectOptions"
             title="Status"
-            @change="
-              store.updateActiveStatus(
-                ($event.target as HTMLSelectElement).value as NoteStatus
-              )
+            @update:model-value="
+              (val) => store.updateActiveStatus(val as NoteStatus)
             "
-          >
-            <option
-              v-for="st in STATUS_OPTIONS"
-              :key="st.value"
-              :value="st.value"
-            >
-              {{ st.label }}
-            </option>
-          </select>
+          />
 
           <div class="tags-editor">
             <span
