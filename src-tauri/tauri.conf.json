@@ -25,13 +25,14 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage"],
+    "targets": "all",
     "category": "Productivity",
     "shortDescription": "Caderno Markdown minimalista e offline-first",
     "longDescription": "Casmurrus é um caderno Markdown desktop, leve e offline-first, com arquivos .md locais, Mermaid, KaTeX, Modo Vim e temas literários.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
+      "icons/icon.ico",
       "icons/icon.png"
     ]
   }

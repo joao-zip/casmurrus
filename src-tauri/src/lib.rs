@@ -366,36 +366,61 @@ fn reset_workspace_dir(app: AppHandle) -> Result<WorkspaceSnapshot, String> {
 fn pick_workspace_dir(app: AppHandle) -> Result<Option<String>, String> {
     let current = active_workspace_dir(&app).to_string_lossy().to_string();
 
-    // Try KDE's native kdialog first
-    if let Ok(output) = Command::new("kdialog")
-        .args(["--getexistingdirectory", &current, "--title", "Escolher pasta do Casmurrus"])
-        .output()
+    #[cfg(target_os = "windows")]
     {
-        if output.status.success() {
-            let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+             $d.SelectedPath = '{}'; \
+             $d.Description = 'Escolher pasta do Casmurrus'; \
+             if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}",
+            current.replace('\'', "''")
+        );
+        if let Ok(output) = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .output()
+        {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+            }
         }
-        return Ok(None);
+        return Err("Não foi possível abrir o seletor de pastas do Windows — digite o caminho manualmente.".into());
     }
 
-    // Fallback to zenity
-    if let Ok(output) = Command::new("zenity")
-        .args([
-            "--file-selection",
-            "--directory",
-            "--title=Escolher pasta do Casmurrus",
-            &format!("--filename={current}/"),
-        ])
-        .output()
+    #[cfg(not(target_os = "windows"))]
     {
-        if output.status.success() {
-            let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+        // Try KDE's native kdialog first
+        if let Ok(output) = Command::new("kdialog")
+            .args(["--getexistingdirectory", &current, "--title", "Escolher pasta do Casmurrus"])
+            .output()
+        {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+            }
+            return Ok(None);
         }
-        return Ok(None);
-    }
 
-    Err("Nenhum seletor gráfico (kdialog/zenity) disponível — digite o caminho manualmente.".into())
+        // Fallback to zenity
+        if let Ok(output) = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--directory",
+                "--title=Escolher pasta do Casmurrus",
+                &format!("--filename={current}/"),
+            ])
+            .output()
+        {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return Ok(if chosen.is_empty() { None } else { Some(chosen) });
+            }
+            return Ok(None);
+        }
+
+        Err("Nenhum seletor gráfico (kdialog/zenity) disponível — digite o caminho manualmente.".into())
+    }
 }
 
 #[tauri::command]
