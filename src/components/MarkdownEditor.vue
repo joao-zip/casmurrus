@@ -30,6 +30,13 @@ import {
 import { tags as t } from '@lezer/highlight'
 import { vim } from '@replit/codemirror-vim'
 import { markdownCompletionSource } from '../lib/markdownSnippets'
+import {
+  insertLink,
+  toggleBold,
+  toggleInlineCode,
+  toggleItalic,
+  toggleStrike,
+} from '../lib/markdownFormatting'
 import type { ThemeMode } from '../types'
 
 const props = defineProps<{
@@ -308,6 +315,11 @@ onMounted(() => {
       }),
       keymap.of([
         { key: 'Ctrl-Space', run: startCompletion },
+        { key: 'Mod-b', run: toggleBold },
+        { key: 'Mod-i', run: toggleItalic },
+        { key: 'Mod-Shift-s', run: toggleStrike },
+        { key: 'Mod-Shift-c', run: toggleInlineCode },
+        { key: 'Mod-l', run: insertLink },
         ...completionKeymap,
         ...defaultKeymap,
         ...historyKeymap,

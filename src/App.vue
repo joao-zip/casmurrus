@@ -221,6 +221,18 @@ const statusSelectOptions: SelectOption[] = STATUS_OPTIONS.map((st) => ({
   color: st.color,
 }))
 
+const noteStats = computed(() => {
+  const body = store.activeNote.value?.body || ''
+  const chars = body.length
+  const cleaned = body
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*/g, ' '))
+    .replace(/[#>*_`~[\]()]/g, ' ')
+    .trim()
+  const words = cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0
+  const readingMin = Math.max(1, Math.ceil(words / 200))
+  return { words, chars, readingMin }
+})
+
 const formatTime = (ms: number) => {
   const diff = Date.now() - ms
   const min = Math.floor(diff / 60000)
@@ -961,6 +973,14 @@ onBeforeUnmount(() => {
             <Plus :size="16" />
           </button>
         </form>
+
+        <footer v-if="!isMobile" class="editor-statusbar">
+          <span>{{ noteStats.words }} {{ noteStats.words === 1 ? 'palavra' : 'palavras' }}</span>
+          <span class="status-sep">·</span>
+          <span>{{ noteStats.chars }} {{ noteStats.chars === 1 ? 'caractere' : 'caracteres' }}</span>
+          <span class="status-sep">·</span>
+          <span>~{{ noteStats.readingMin }} min de leitura</span>
+        </footer>
       </template>
 
       <div v-else class="empty-stage">
