@@ -1,6 +1,6 @@
 [package]
 name = "casmurrus"
-version = "0.1.0"
+version = "1.0.0"
 description = "Caderno Markdown local-first inspirado no Inkdrop"
 authors = ["joao"]
 edition = "2021"
