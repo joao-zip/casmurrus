@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
@@ -31,12 +32,22 @@ struct WorkspaceConfig {
     root: String,
 }
 
-fn default_workspace_dir() -> PathBuf {
-    if let Some(doc_dir) = dirs::document_dir() {
-        return doc_dir.join("Casmurrus");
+fn default_workspace_dir(app: &AppHandle) -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        if let Ok(data_dir) = app.path().app_data_dir() {
+            return data_dir.join("notes");
+        }
     }
-    if let Some(home_dir) = dirs::home_dir() {
-        return home_dir.join("Casmurrus");
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        if let Some(doc_dir) = dirs::document_dir() {
+            return doc_dir.join("Casmurrus");
+        }
+        if let Some(home_dir) = dirs::home_dir() {
+            return home_dir.join("Casmurrus");
+        }
     }
     PathBuf::from("./casmurrus-notes")
 }
@@ -59,7 +70,7 @@ fn active_workspace_dir(app: &AppHandle) -> PathBuf {
             }
         }
     }
-    default_workspace_dir()
+    default_workspace_dir(app)
 }
 
 fn save_workspace_config(app: &AppHandle, root: &Path) -> Result<(), String> {
@@ -358,13 +369,19 @@ fn reset_workspace_dir(app: AppHandle) -> Result<WorkspaceSnapshot, String> {
             let _ = fs::remove_file(cfg_path);
         }
     }
-    let root = default_workspace_dir();
+    let root = default_workspace_dir(&app);
     read_snapshot(&root, true)
 }
 
 #[tauri::command]
 fn pick_workspace_dir(app: AppHandle) -> Result<Option<String>, String> {
     let current = active_workspace_dir(&app).to_string_lossy().to_string();
+
+    #[cfg(target_os = "android")]
+    {
+        let _ = current;
+        return Err("No Android, as notas ficam salvas automaticamente na pasta interna do app.".into());
+    }
 
     #[cfg(target_os = "windows")]
     {
@@ -388,7 +405,7 @@ fn pick_workspace_dir(app: AppHandle) -> Result<Option<String>, String> {
         return Err("Não foi possível abrir o seletor de pastas do Windows — digite o caminho manualmente.".into());
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
     {
         // Try KDE's native kdialog first
         if let Ok(output) = Command::new("kdialog")
