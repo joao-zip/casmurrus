@@ -45,41 +45,50 @@ const themePreviews: Record<
   ThemeMode,
   { bg: string; sidebar: string; text: string; accent: string; desc: string; serif?: boolean }
 > = {
-  dark: {
-    bg: '#1d1f26',
-    sidebar: '#14151a',
-    text: '#eceef2',
-    accent: '#d9a962',
-    desc: 'Grafite suave com destaque âmbar',
-  },
   light: {
-    bg: '#fbfaf7',
-    sidebar: '#efede7',
-    text: '#1f2128',
-    accent: '#a66c18',
-    desc: 'Claro e limpo com tom quente',
+    bg: '#FAF8F4',
+    sidebar: '#F1ECE4',
+    text: '#2A2622',
+    accent: '#6E3B3B',
+    desc: 'Papel quente & tinta bordô',
+    serif: true,
+  },
+  dark: {
+    bg: '#1C1A18',
+    sidebar: '#161412',
+    text: '#E6E0D6',
+    accent: '#C49A6C',
+    desc: 'Grafite quente & latão suave',
+    serif: true,
   },
   nord: {
-    bg: '#2e3440',
-    sidebar: '#272c36',
-    text: '#eceff4',
-    accent: '#88c0d0',
+    bg: '#2E3440',
+    sidebar: '#272C36',
+    text: '#ECEFF4',
+    accent: '#88C0D0',
     desc: 'Tons árticos em azul e cinza',
   },
   'tokyo-night': {
-    bg: '#1a1b26',
-    sidebar: '#16161e',
-    text: '#c0caf5',
-    accent: '#7aa2f7',
-    desc: 'Índigo noturno com azul suave',
+    bg: '#1A1B26',
+    sidebar: '#16161E',
+    text: '#C0CAF5',
+    accent: '#7AA2F7',
+    desc: 'Índigo noturno clássico',
   },
-  pergaminho: {
-    bg: '#f4ead4',
-    sidebar: '#e5d8bc',
-    text: '#2c2015',
-    accent: '#8c3b2b',
-    desc: 'Papel antigo com fonte serifada',
+  gruvbox: {
+    bg: '#282828',
+    sidebar: '#1D2021',
+    text: '#EBDBB2',
+    accent: '#D79921',
+    desc: 'Retro quente em âmbar e terra',
     serif: true,
+  },
+  darcula: {
+    bg: '#282A36',
+    sidebar: '#21222C',
+    text: '#F8F8F2',
+    accent: '#BD93F9',
+    desc: 'Clássico escuro com destaque lilás',
   },
 }
 
@@ -146,8 +155,8 @@ const shortcuts = [
                       :style="{
                         color: themePreviews[opt.value].text,
                         fontFamily: themePreviews[opt.value].serif
-                          ? 'Georgia, Palatino, serif'
-                          : 'inherit',
+                          ? 'Newsreader, Georgia, Palatino, serif'
+                          : 'JetBrains Mono, monospace',
                       }"
                     >
                       Aa

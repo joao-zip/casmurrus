@@ -22,8 +22,7 @@ const renderedHtml = computed(() => renderMarkdown(props.content))
 let renderSeq = 0
 let lastInitializedTheme = ''
 
-const isDarkTheme = (t: ThemeMode) =>
-  t === 'dark' || t === 'nord' || t === 'tokyo-night'
+const isDarkTheme = (t: ThemeMode) => t !== 'light'
 
 async function renderMermaidDiagrams() {
   await nextTick()

@@ -33,11 +33,12 @@ export const THEME_OPTIONS: {
   swatch: string
   isDark: boolean
 }[] = [
-  { value: 'dark', label: 'Escuro', swatch: '#d9a962', isDark: true },
-  { value: 'light', label: 'Claro', swatch: '#b47a22', isDark: false },
-  { value: 'nord', label: 'Nord', swatch: '#88c0d0', isDark: true },
-  { value: 'tokyo-night', label: 'Tokyo Night', swatch: '#7aa2f7', isDark: true },
-  { value: 'pergaminho', label: 'Papel Antigo', swatch: '#8c3b2b', isDark: false },
+  { value: 'light', label: 'Casmurrus Claro', swatch: '#6E3B3B', isDark: false },
+  { value: 'dark', label: 'Casmurrus Escuro', swatch: '#C49A6C', isDark: true },
+  { value: 'nord', label: 'Nord', swatch: '#88C0D0', isDark: true },
+  { value: 'tokyo-night', label: 'Tokyo Night', swatch: '#7AA2F7', isDark: true },
+  { value: 'gruvbox', label: 'Gruvbox', swatch: '#D79921', isDark: true },
+  { value: 'darcula', label: 'Darcula', swatch: '#BD93F9', isDark: true },
 ]
 
 export const STATUS_OPTIONS: { value: NoteStatus; label: string; color: string }[] = [
