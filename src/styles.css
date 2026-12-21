@@ -356,14 +356,20 @@ select option {
 }
 
 .brand-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.brand-logo-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
 }
 
 .brand-name {

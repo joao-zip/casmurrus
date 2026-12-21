@@ -29,6 +29,7 @@ import SettingsModal from './components/SettingsModal.vue'
 import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import NotebookTree from './components/NotebookTree.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
+import CasmurrusLogo from './components/CasmurrusLogo.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
 import { noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
@@ -416,7 +417,7 @@ onBeforeUnmount(() => {
     >
       <div class="brand">
         <div class="brand-mark">
-          <Feather :size="16" />
+          <CasmurrusLogo class="brand-logo-svg" />
         </div>
         <span class="brand-name">Casmurrus</span>
         <button
@@ -629,7 +630,9 @@ onBeforeUnmount(() => {
       <header class="list-header">
         <div v-if="isMobile" class="mobile-brand-row">
           <div class="mobile-brand">
-            <span class="brand-mark"><Feather :size="15" /></span>
+            <span class="brand-mark">
+              <CasmurrusLogo class="brand-logo-svg" />
+            </span>
             <span class="brand-name">Casmurrus</span>
           </div>
           <div class="mobile-brand-actions">
