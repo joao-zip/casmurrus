@@ -400,6 +400,26 @@ watch(
   }
 )
 
+const insertLinePrefix = (prefix: string) => {
+  if (!view) return
+  const { from } = view.state.selection.main
+  const line = view.state.doc.lineAt(from)
+  const insert = line.text.startsWith(prefix) ? '' : prefix
+  if (insert) {
+    view.dispatch({
+      changes: { from: line.from, to: line.from, insert },
+      selection: { anchor: line.to + insert.length },
+      userEvent: 'input.format',
+    })
+  } else {
+    view.dispatch({
+      changes: { from: line.from, to: line.from + prefix.length, insert: '' },
+      userEvent: 'input.format',
+    })
+  }
+  view.focus()
+}
+
 defineExpose({
   focus: () => view?.focus(),
   setScrollRatio: (ratio: number) => {
@@ -408,6 +428,17 @@ defineExpose({
     const max = el.scrollHeight - el.clientHeight
     if (max <= 0) return
     el.scrollTop = Math.max(0, Math.min(1, ratio)) * max
+  },
+  applyFormat: (kind: 'h2' | 'list' | 'task' | 'bold' | 'italic' | 'code' | 'link') => {
+    if (!view) return
+    if (kind === 'h2') insertLinePrefix('## ')
+    else if (kind === 'list') insertLinePrefix('- ')
+    else if (kind === 'task') insertLinePrefix('- [ ] ')
+    else if (kind === 'bold') toggleBold(view)
+    else if (kind === 'italic') toggleItalic(view)
+    else if (kind === 'code') toggleInlineCode(view)
+    else if (kind === 'link') insertLink(view)
+    view.focus()
   },
 })
 

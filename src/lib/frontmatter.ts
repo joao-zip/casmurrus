@@ -141,3 +141,33 @@ export function noteSnippet(body: string, maxLen = 110): string {
   if (stripped.length <= maxLen) return stripped
   return stripped.slice(0, maxLen).trimEnd() + '…'
 }
+
+export function countTasks(body: string): { done: number; total: number } {
+  const lines = body.split(/\r?\n/)
+  let inFence = false
+  let fenceChar = ''
+  let done = 0
+  let total = 0
+  const taskRe = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]/
+
+  for (const line of lines) {
+    const fm = line.match(/^\s*(`{3,}|~{3,})/)
+    if (fm) {
+      if (!inFence) {
+        inFence = true
+        fenceChar = fm[1][0]
+      } else if (fm[1][0] === fenceChar) {
+        inFence = false
+        fenceChar = ''
+      }
+      continue
+    }
+    if (inFence) continue
+    const m = line.match(taskRe)
+    if (m) {
+      total++
+      if (m[1] !== ' ') done++
+    }
+  }
+  return { done, total }
+}

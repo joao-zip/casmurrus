@@ -54,6 +54,9 @@ jobs:
       - name: Initialize Tauri Android project
         run: npx tauri android init --ci
 
+      - name: Generate Android launcher & adaptive icons
+        run: npx tauri icon src-tauri/icons/icon.png
+
       - name: Build Android APK (arm64 debug - ready to install)
         run: npx tauri android build --debug --apk --target aarch64
 

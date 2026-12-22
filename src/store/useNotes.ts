@@ -410,6 +410,36 @@ export function useNotes() {
     void persistNote(note)
   }
 
+  const clearCompletedTasksInActive = () => {
+    const note = activeNote.value
+    if (!note) return
+    const lines = note.body.split(/\r?\n/)
+    let inFence = false
+    let fenceChar = ''
+    const doneRe = /^\s*(?:[-*+]|\d+[.)])\s+\[[xX]\]/
+    const kept = lines.filter((line) => {
+      const fm = line.match(/^\s*(`{3,}|~{3,})/)
+      if (fm) {
+        if (!inFence) {
+          inFence = true
+          fenceChar = fm[1][0]
+        } else if (fm[1][0] === fenceChar) {
+          inFence = false
+          fenceChar = ''
+        }
+        return true
+      }
+      if (inFence) return true
+      return !doneRe.test(line)
+    })
+    const nextBody = kept.join('\n')
+    if (nextBody !== note.body) {
+      note.body = nextBody
+      note.modifiedMs = Date.now()
+      void persistNote(note)
+    }
+  }
+
   const createTodoList = async () => {
     const notebook =
       filter.value.kind === 'notebook' ? filter.value.name : ''
@@ -619,6 +649,7 @@ export function useNotes() {
     removeTagFromActive,
     moveActiveToNotebook,
     appendTaskToActive,
+    clearCompletedTasksInActive,
     createTodoList,
     createNote,
     deleteActiveNote,

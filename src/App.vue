@@ -2,14 +2,19 @@
 import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import {
   ArrowLeft,
+  Bold,
   BookOpen,
   CheckSquare,
+  Code,
   Columns2,
   Eye,
-  Feather,
   Folder,
   FolderPlus,
   Hash,
+  Heading2,
+  Italic,
+  Link2,
+  List,
   Maximize2,
   Minimize2,
   PanelLeftClose,
@@ -31,7 +36,7 @@ import NotebookTree from './components/NotebookTree.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import CasmurrusLogo from './components/CasmurrusLogo.vue'
 import { STATUS_OPTIONS, useNotes } from './store/useNotes'
-import { noteSnippet } from './lib/frontmatter'
+import { countTasks, noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
 import type { NoteStatus } from './types'
 
@@ -143,9 +148,17 @@ const updateIsMobile = () => {
   isMobile.value = window.innerWidth < 768
 }
 
+const pushMobileHistory = (stateName: string) => {
+  if (!isMobile.value || typeof window === 'undefined') return
+  window.history.pushState({ casmurrusView: stateName }, '')
+}
+
 const openNote = (id: string) => {
   store.selectNote(id)
   if (isMobile.value) {
+    if (mobileView.value !== 'note') {
+      pushMobileHistory('note')
+    }
     mobileView.value = 'note'
     if (store.editorMode.value === 'split') {
       store.setEditorMode('preview')
@@ -153,8 +166,38 @@ const openNote = (id: string) => {
   }
 }
 
+const goBackToList = () => {
+  if (isMobile.value && window.history.state?.casmurrusView === 'note') {
+    window.history.back()
+    return
+  }
+  mobileView.value = 'list'
+}
+
+const handlePopState = () => {
+  if (confirmState.value.open) {
+    confirmState.value.open = false
+    return
+  }
+  if (settingsOpen.value) {
+    settingsOpen.value = false
+    workspaceError.value = null
+    return
+  }
+  if (store.commandPaletteOpen.value) {
+    store.commandPaletteOpen.value = false
+    return
+  }
+  if (isMobile.value && mobileView.value === 'note') {
+    mobileView.value = 'list'
+  }
+}
+
 const handleCreateMobileTodo = async () => {
   await store.createTodoList()
+  if (mobileView.value !== 'note') {
+    pushMobileHistory('note')
+  }
   mobileView.value = 'note'
   store.setEditorMode('preview')
 }
@@ -163,6 +206,12 @@ const submitQuickTask = () => {
   if (!quickTaskText.value.trim()) return
   store.appendTaskToActive(quickTaskText.value)
   quickTaskText.value = ''
+}
+
+const applyMobileFormat = (
+  kind: 'h2' | 'list' | 'task' | 'bold' | 'italic' | 'code' | 'link'
+) => {
+  editorRef.value?.applyFormat(kind)
 }
 
 const sidebarEl = ref<HTMLElement | null>(null)
@@ -232,6 +281,15 @@ const noteStats = computed(() => {
   const words = cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0
   const readingMin = Math.max(1, Math.ceil(words / 200))
   return { words, chars, readingMin }
+})
+
+const activeTaskStats = computed(() =>
+  countTasks(store.activeNote.value?.body || '')
+)
+
+const activeTaskPercent = computed(() => {
+  const { done, total } = activeTaskStats.value
+  return total > 0 ? Math.round((done / total) * 100) : 0
 })
 
 const formatTime = (ms: number) => {
@@ -387,11 +445,13 @@ onMounted(() => {
   void store.load()
   updateIsMobile()
   window.addEventListener('resize', updateIsMobile)
+  window.addEventListener('popstate', handlePopState)
   window.addEventListener('keydown', handleGlobalKeydown)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateIsMobile)
+  window.removeEventListener('popstate', handlePopState)
   window.removeEventListener('keydown', handleGlobalKeydown)
 })
 </script>
@@ -756,9 +816,24 @@ onBeforeUnmount(() => {
             {{ noteSnippet(note.body) || 'Nota vazia...' }}
           </p>
           <div
-            v-if="note.notebook || note.meta.tags.length > 0"
+            v-if="
+              note.notebook ||
+              note.meta.tags.length > 0 ||
+              countTasks(note.body).total > 0
+            "
             class="note-card-meta"
           >
+            <span
+              v-if="countTasks(note.body).total > 0"
+              class="meta-tasks"
+              :class="{
+                done:
+                  countTasks(note.body).done === countTasks(note.body).total,
+              }"
+            >
+              <CheckSquare :size="11" />
+              {{ countTasks(note.body).done }}/{{ countTasks(note.body).total }}
+            </span>
             <span v-if="note.notebook" class="meta-nb">{{
               note.notebook
             }}</span>
@@ -782,7 +857,7 @@ onBeforeUnmount(() => {
             v-if="isMobile"
             class="icon-btn mobile-back-btn"
             title="Voltar para notas"
-            @click="mobileView = 'list'"
+            @click="goBackToList"
           >
             <ArrowLeft :size="18" />
           </button>
@@ -801,7 +876,7 @@ onBeforeUnmount(() => {
 
           <div class="editor-actions">
             <button
-              v-if="store.vimMode.value"
+              v-if="store.vimMode.value && !isMobile"
               class="vim-badge"
               title="Modo Vim ativo (clique para desativar)"
               @click="store.toggleVimMode"
@@ -828,6 +903,7 @@ onBeforeUnmount(() => {
                 <PenLine :size="14" />
               </button>
               <button
+                v-if="!isMobile"
                 :class="{ active: store.editorMode.value === 'split' }"
                 title="Dividido (Editor + Preview)"
                 @click="store.setEditorMode('split')"
@@ -844,6 +920,7 @@ onBeforeUnmount(() => {
             </div>
 
             <button
+              v-if="!isMobile"
               class="icon-btn"
               :class="{ active: store.activeNote.value.meta.pinned }"
               :title="
@@ -857,6 +934,7 @@ onBeforeUnmount(() => {
             </button>
 
             <button
+              v-if="!isMobile"
               class="icon-btn"
               :class="{ active: store.focusMode.value }"
               :title="
@@ -923,6 +1001,31 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <div
+          v-if="
+            activeTaskStats.total > 0 && store.editorMode.value === 'preview'
+          "
+          class="task-progress-bar"
+        >
+          <div class="task-progress-track">
+            <div
+              class="task-progress-fill"
+              :style="{ width: `${activeTaskPercent}%` }"
+            ></div>
+          </div>
+          <span class="task-progress-text">
+            {{ activeTaskStats.done }}/{{ activeTaskStats.total }}
+          </span>
+          <button
+            v-if="activeTaskStats.done > 0"
+            type="button"
+            class="task-clear-btn"
+            @click="store.clearCompletedTasksInActive"
+          >
+            Limpar feitas
+          </button>
+        </div>
+
         <div class="workspace-split" :class="`mode-${store.editorMode.value}`">
           <div
             v-show="
@@ -977,6 +1080,35 @@ onBeforeUnmount(() => {
           </button>
         </form>
 
+        <div
+          v-if="isMobile && store.editorMode.value === 'edit'"
+          class="mobile-format-bar"
+          role="toolbar"
+          aria-label="Formatação Markdown"
+        >
+          <button type="button" class="fmt-btn" title="Título H2" @mousedown.prevent @click="applyMobileFormat('h2')">
+            <Heading2 :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Negrito" @mousedown.prevent @click="applyMobileFormat('bold')">
+            <Bold :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Itálico" @mousedown.prevent @click="applyMobileFormat('italic')">
+            <Italic :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Lista" @mousedown.prevent @click="applyMobileFormat('list')">
+            <List :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Tarefa" @mousedown.prevent @click="applyMobileFormat('task')">
+            <CheckSquare :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Código inline" @mousedown.prevent @click="applyMobileFormat('code')">
+            <Code :size="16" />
+          </button>
+          <button type="button" class="fmt-btn" title="Link" @mousedown.prevent @click="applyMobileFormat('link')">
+            <Link2 :size="16" />
+          </button>
+        </div>
+
         <footer v-if="!isMobile" class="editor-statusbar">
           <span>{{ noteStats.words }} {{ noteStats.words === 1 ? 'palavra' : 'palavras' }}</span>
           <span class="status-sep">·</span>
@@ -987,7 +1119,7 @@ onBeforeUnmount(() => {
       </template>
 
       <div v-else class="empty-stage">
-        <Feather :size="36" class="empty-icon" />
+        <CasmurrusLogo class="empty-logo" />
         <h3>Nenhuma nota selecionada</h3>
         <p>Crie uma nova nota com <code>Ctrl+N</code> ou busque com <code>Ctrl+K</code>.</p>
         <button class="btn-primary" @click="store.createNote">
