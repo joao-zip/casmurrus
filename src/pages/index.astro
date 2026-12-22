@@ -1,0 +1,222 @@
+---
+import Layout from '../layouts/Layout.astro'
+import CasmurrusLogo from '../components/CasmurrusLogo.astro'
+
+const repoUrl = 'https://github.com/joao-zip/casmurrus'
+const releasesUrl = 'https://github.com/joao-zip/casmurrus/releases'
+const actionsUrl = 'https://github.com/joao-zip/casmurrus/actions'
+
+const themes = [
+  { name: 'Casmurrus Claro', colors: ['#F1ECE4', '#FAF8F4', '#6E3B3B'], toggle: 'light' },
+  { name: 'Casmurrus Escuro', colors: ['#161412', '#1C1A18', '#C49A6C'], toggle: 'dark' },
+  { name: 'Gruvbox', colors: ['#1D2021', '#282828', '#D79921'] },
+  { name: 'Nord', colors: ['#272C36', '#2E3440', '#88C0D0'] },
+  { name: 'Tokyo Night', colors: ['#16161E', '#1A1B26', '#7AA2F7'] },
+  { name: 'Darcula', colors: ['#21222C', '#282A36', '#BD93F9'] },
+]
+
+const mcpSnippet = `{
+  "mcpServers": {
+    "casmurrus": {
+      "command": "node",
+      "args": ["~/Repos/casmurrus/mcp-server/index.mjs"]
+    }
+  }
+}`
+---
+
+<Layout>
+  <main class="page">
+    <div class="dateline">
+      <span>Casmurrus · Versão 1.0</span>
+      <span>Gratuito e de código aberto</span>
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Alternar tema">
+        Modo escuro
+      </button>
+    </div>
+
+    <header class="masthead">
+      <div class="masthead-mark">
+        <CasmurrusLogo class="masthead-logo" />
+        <h1 class="masthead-title">Casmurrus</h1>
+      </div>
+      <p class="masthead-sub">
+        Um lugar calmo para escrever, anotar ideias e organizar o que precisa ser feito.
+      </p>
+    </header>
+
+    <nav class="subnav" aria-label="Seções">
+      <a href="#sobre">Sobre</a>
+      <a href="#no-dia-a-dia">No dia a dia</a>
+      <a href="#temas">Temas</a>
+      <a href="#baixar">Baixar</a>
+      <a href="#assistentes">Assistentes</a>
+    </nav>
+
+    <section class="lead" id="sobre">
+      <div>
+        <span class="kicker">Simples assim</span>
+        <h2>Um caderno leve, bonito e que guarda tudo no seu próprio computador.</h2>
+        <p class="lead-copy">
+          O Casmurrus nasceu de uma vontade simples: ter um lugar agradável pra escrever sem pagar mensalidade, sem depender de internet e sem perder o controle do que é seu. Você abre, escreve e fecha — suas anotações ficam salvas ali mesmo, na pasta que você escolher.
+        </p>
+        <div class="cta-row">
+          <a href={releasesUrl} class="btn btn-primary" target="_blank" rel="noreferrer">
+            Baixar versão 1.0
+          </a>
+          <a href={repoUrl} class="btn btn-outline" target="_blank" rel="noreferrer">
+            Ver no GitHub
+          </a>
+        </div>
+      </div>
+
+      <aside class="lead-aside">
+        <p class="aside-label">Por que Casmurrus?</p>
+        <p class="lead-quote">
+          “Não consultes dicionários. Casmurro não está aqui no sentido que eles lhe dão...”
+        </p>
+        <ul class="lead-facts">
+          <li>— Funciona sem internet</li>
+          <li>— Sem conta, sem cadastro e sem assinatura</li>
+          <li>— Arquivos simples que continuam sendo seus</li>
+          <li>— Feito pra ler e escrever com conforto</li>
+        </ul>
+      </aside>
+    </section>
+
+    <section class="section" id="no-dia-a-dia">
+      <div class="section-head">
+        <h3>O que dá pra fazer com ele</h3>
+        <span>Do rascunho rápido à nota longa</span>
+      </div>
+      <div class="columns-3">
+        <article class="col">
+          <h4>Organize do seu jeito</h4>
+          <p>
+            Separe tudo em cadernos e subcadernos, coloque etiquetas, marque o que está em andamento ou concluído e fixe no topo as notas que você abre todo dia.
+          </p>
+        </article>
+        <article class="col">
+          <h4>Escreva sem distração</h4>
+          <p>
+            Ligue o modo foco quando quiser só a folha na sua frente. Encontre qualquer nota em segundos pela busca rápida e use atalhos de teclado pra não perder o ritmo.
+          </p>
+        </article>
+        <article class="col">
+          <h4>Visualização ao vivo</h4>
+          <p>
+            Veja a nota formatada enquanto digita, clique nas caixas de tarefa pra riscar o que já fez e inclua tabelas, diagramas ou fórmulas quando precisar explicar algo melhor.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="temas">
+      <div class="section-head">
+        <h3>Escolha a cara do seu caderno</h3>
+        <span>Clique nos dois primeiros pra testar aqui na página</span>
+      </div>
+      <div class="swatch-grid">
+        {themes.map((t) => (
+          <button
+            type="button"
+            class="swatch-card"
+            data-pick-theme={t.toggle || ''}
+            title={t.toggle ? `Experimentar ${t.name}` : t.name}
+          >
+            <div class="swatch-bar">
+              {t.colors.map((c) => <i style={`background:${c}`}></i>)}
+            </div>
+            <div class="swatch-name">{t.name}</div>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    <section class="section" id="baixar">
+      <div class="section-head">
+        <h3>Onde usar</h3>
+        <span>Computador e celular</span>
+      </div>
+      <div class="editions">
+        <article class="edition-card">
+          <span class="edition-tag">Linux</span>
+          <h4>No seu desktop</h4>
+          <p>
+            Baixe o instalador pronto ou rode o script de instalação incluído no projeto para deixar o Casmurrus no menu do sistema.
+          </p>
+          <a href={releasesUrl} target="_blank" rel="noreferrer">Baixar para Linux →</a>
+        </article>
+        <article class="edition-card">
+          <span class="edition-tag">Windows</span>
+          <h4>Instalação normal</h4>
+          <p>
+            Instalador pronto para baixar e usar, com a mesma aparência calma e todas as suas notas guardadas na pasta do seu computador.
+          </p>
+          <a href={releasesUrl} target="_blank" rel="noreferrer">Baixar para Windows →</a>
+        </article>
+        <article class="edition-card">
+          <span class="edition-tag">Android</span>
+          <h4>Para levar no bolso</h4>
+          <p>
+            Uma versão mais enxuta, pensada para reler anotações e ir riscando suas listas de tarefas direto na tela do celular.
+          </p>
+          <a href={actionsUrl} target="_blank" rel="noreferrer">Ver versão Android →</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="assistentes">
+      <div class="mcp-box">
+        <div>
+          <span class="kicker">Para quem usa IA</span>
+          <h4>Converse com suas próprias anotações</h4>
+          <p>
+            Se você costuma usar um assistente de IA no dia a dia, dá pra conectá-lo diretamente às suas notas locais. Assim ele consegue procurar informações, resumir o que você escreveu ou adicionar uma tarefa nova pra você — tudo sem mandar seu caderno pra nuvem.
+          </p>
+        </div>
+        <pre class="mcp-code"><code>{mcpSnippet}</code></pre>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Casmurrus · Feito pra facilitar a escrita, um rascunho de cada vez.</span>
+      <div class="footer-links">
+        <a href={repoUrl} target="_blank" rel="noreferrer">GitHub</a>
+        <a href={releasesUrl} target="_blank" rel="noreferrer">Downloads</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const root = document.documentElement
+    const btn = document.getElementById('theme-toggle')
+
+    function applyTheme(theme: string) {
+      root.setAttribute('data-theme', theme)
+      localStorage.setItem('casmurrus-site-theme', theme)
+      if (btn) {
+        btn.textContent = theme === 'dark' ? 'Modo claro' : 'Modo escuro'
+      }
+    }
+
+    const saved = localStorage.getItem('casmurrus-site-theme')
+    if (saved === 'dark' || saved === 'light') {
+      applyTheme(saved)
+    }
+
+    btn?.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
+      applyTheme(next)
+    })
+
+    document.querySelectorAll('[data-pick-theme]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const t = el.getAttribute('data-pick-theme')
+        if (t === 'light' || t === 'dark') {
+          applyTheme(t)
+        }
+      })
+    })
+  </script>
+</Layout>
