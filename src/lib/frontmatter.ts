@@ -1,11 +1,9 @@
 import type { Note, NoteFrontmatter, NoteStatus, RawNoteFile } from '../types'
 
-const VALID_STATUSES: NoteStatus[] = ['none', 'active', 'onHold', 'completed', 'dropped']
-
 function parseStatus(val: string | undefined): NoteStatus {
   if (!val) return 'none'
   const cleaned = val.trim().replace(/^['"]|['"]$/g, '')
-  return VALID_STATUSES.includes(cleaned as NoteStatus) ? (cleaned as NoteStatus) : 'none'
+  return cleaned || 'none'
 }
 
 function parseTags(raw: string | undefined): string[] {

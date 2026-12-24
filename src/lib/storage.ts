@@ -54,6 +54,27 @@ export async function apiPickWorkspaceDir(): Promise<string | null> {
   throw new Error('Seletor de pasta nativo disponível apenas no app desktop (Tauri).')
 }
 
+export async function apiListSystemFonts(): Promise<string[]> {
+  if (isTauri()) {
+    try {
+      return await invoke<string[]>('list_system_fonts')
+    } catch {
+      return []
+    }
+  }
+  return ['Inter', 'Newsreader', 'Lora', 'JetBrains Mono', 'Fira Code', 'Architects Daughter', 'Caveat', 'Georgia', 'Courier New']
+}
+
+export async function apiSetZoom(factor: number): Promise<void> {
+  if (isTauri()) {
+    try {
+      await invoke('set_zoom', { factor })
+    } catch {
+      // ignore if unsupported on current platform
+    }
+  }
+}
+
 export async function apiRenameNotebook(
   oldName: string,
   newName: string

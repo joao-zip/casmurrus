@@ -2,9 +2,11 @@ import { computed, ref } from 'vue'
 import type {
   ActiveFilter,
   EditorMode,
+  FontMode,
   Note,
   NotebookTreeNode,
   NoteStatus,
+  StatusDefinition,
   ThemeMode,
   WorkspaceSnapshot,
 } from '../types'
@@ -13,6 +15,7 @@ import {
   apiCreateNotebook,
   apiDeleteNote,
   apiDeleteNotebook,
+  apiListSystemFonts,
   apiLoadWorkspace,
   apiMoveNote,
   apiPickWorkspaceDir,
@@ -20,12 +23,19 @@ import {
   apiResetWorkspaceDir,
   apiSaveNote,
   apiSetWorkspaceDir,
+  apiSetZoom,
 } from '../lib/storage'
 
 const THEME_KEY = 'casmurrus.theme'
+const FONT_KEY = 'casmurrus.fontFamily'
+const CUSTOM_FONT_KEY = 'casmurrus.customFont'
+const FONT_SIZE_KEY = 'casmurrus.fontSize'
+const ZOOM_KEY = 'casmurrus.zoom'
 const MODE_KEY = 'casmurrus.editorMode'
 const VIM_KEY = 'casmurrus.vimMode'
 const SIDEBAR_KEY = 'casmurrus.sidebarOpen'
+const USE_STATUS_KEY = 'casmurrus.useStatuses'
+const STATUSES_KEY = 'casmurrus.statuses'
 
 export const THEME_OPTIONS: {
   value: ThemeMode
@@ -41,13 +51,44 @@ export const THEME_OPTIONS: {
   { value: 'darcula', label: 'Darcula', swatch: '#BD93F9', isDark: true },
 ]
 
-export const STATUS_OPTIONS: { value: NoteStatus; label: string; color: string }[] = [
-  { value: 'none', label: 'Sem status', color: '#6c7280' },
-  { value: 'active', label: 'Ativa', color: '#4ade80' },
-  { value: 'onHold', label: 'Em espera', color: '#f5b041' },
-  { value: 'completed', label: 'Concluída', color: '#60a5fa' },
-  { value: 'dropped', label: 'Descartada', color: '#f87171' },
+export const FONT_OPTIONS: {
+  value: FontMode
+  label: string
+  css: string
+}[] = [
+  { value: 'theme', label: 'Padrão', css: 'inherit' },
+  { value: 'serif', label: 'Serifada', css: "'Newsreader', Georgia, serif" },
+  { value: 'sans', label: 'Sans', css: "'Inter', sans-serif" },
+  { value: 'mono', label: 'Mono', css: "'JetBrains Mono', monospace" },
+  { value: 'sketch', label: 'Quadro', css: "'Architects Daughter', cursive" },
+  { value: 'handwriting', label: 'Manuscrita', css: "'Caveat', cursive" },
 ]
+
+export const DEFAULT_STATUS_OPTIONS: StatusDefinition[] = [
+  { value: 'none', label: 'Sem status', color: '#7A7168' },
+  { value: 'active', label: 'Ativa', color: '#5A7F54' },
+  { value: 'onHold', label: 'Em espera', color: '#C49A6C' },
+  { value: 'completed', label: 'Concluída', color: '#5D7B93' },
+  { value: 'dropped', label: 'Descartada', color: '#8F3D3D' },
+]
+
+function loadSavedStatuses(): StatusDefinition[] {
+  try {
+    const raw = localStorage.getItem(STATUSES_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as StatusDefinition[]
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        if (!parsed.some((s) => s.value === 'none')) {
+          return [DEFAULT_STATUS_OPTIONS[0], ...parsed]
+        }
+        return parsed
+      }
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return DEFAULT_STATUS_OPTIONS.map((s) => ({ ...s }))
+}
 
 export function useNotes() {
   const workspaceRoot = ref('')
@@ -67,6 +108,82 @@ export function useNotes() {
     : 'dark'
   const theme = ref<ThemeMode>(initialTheme)
 
+  const storedFont = localStorage.getItem(FONT_KEY) as FontMode | null
+  const initialFont: FontMode = FONT_OPTIONS.some((f) => f.value === storedFont)
+    ? (storedFont as FontMode)
+    : 'theme'
+  const fontFamily = ref<FontMode>(initialFont)
+  const customFont = ref<string>(localStorage.getItem(CUSTOM_FONT_KEY) || '')
+  const systemFonts = ref<string[]>([])
+
+  const storedFontSize = Number(localStorage.getItem(FONT_SIZE_KEY))
+  const fontSize = ref<number>(
+    Number.isFinite(storedFontSize) && storedFontSize >= 12 && storedFontSize <= 28
+      ? storedFontSize
+      : 16
+  )
+
+  const storedZoom = Number(localStorage.getItem(ZOOM_KEY))
+  const zoom = ref<number>(
+    Number.isFinite(storedZoom) && storedZoom >= 80 && storedZoom <= 150
+      ? storedZoom
+      : 100
+  )
+
+  const applyTypography = () => {
+    const root = document.documentElement
+    root.dataset.font = customFont.value.trim() ? 'custom' : fontFamily.value
+    if (customFont.value.trim()) {
+      const safe = customFont.value.trim().replace(/['"]/g, '')
+      root.style.setProperty('--custom-font-prose', `'${safe}', var(--font-ui)`)
+    } else {
+      root.style.removeProperty('--custom-font-prose')
+    }
+    root.style.setProperty('--editor-font-size', `${fontSize.value}px`)
+    root.style.removeProperty('zoom')
+    void apiSetZoom(zoom.value / 100)
+  }
+
+  const setFontFamily = (f: FontMode) => {
+    fontFamily.value = f
+    customFont.value = ''
+    localStorage.setItem(FONT_KEY, f)
+    localStorage.removeItem(CUSTOM_FONT_KEY)
+    applyTypography()
+  }
+
+  const setCustomFont = (name: string) => {
+    customFont.value = name.trim()
+    if (customFont.value) {
+      localStorage.setItem(CUSTOM_FONT_KEY, customFont.value)
+    } else {
+      localStorage.removeItem(CUSTOM_FONT_KEY)
+    }
+    applyTypography()
+  }
+
+  const setFontSize = (size: number) => {
+    const clamped = Math.max(12, Math.min(28, Math.round(size)))
+    fontSize.value = clamped
+    localStorage.setItem(FONT_SIZE_KEY, String(clamped))
+    applyTypography()
+  }
+
+  const setZoom = (pct: number) => {
+    const clamped = Math.max(80, Math.min(150, Math.round(pct / 5) * 5))
+    zoom.value = clamped
+    localStorage.setItem(ZOOM_KEY, String(clamped))
+    applyTypography()
+  }
+
+  const zoomIn = () => setZoom(zoom.value + 10)
+  const zoomOut = () => setZoom(zoom.value - 10)
+  const resetZoom = () => setZoom(100)
+
+  const loadSystemFonts = async () => {
+    systemFonts.value = await apiListSystemFonts()
+  }
+
   const initialMode =
     (localStorage.getItem(MODE_KEY) as EditorMode | null) || 'split'
   const editorMode = ref<EditorMode>(initialMode)
@@ -74,8 +191,62 @@ export function useNotes() {
   const vimMode = ref<boolean>(localStorage.getItem(VIM_KEY) === 'true')
   const focusMode = ref(false)
   const sidebarOpen = ref<boolean>(localStorage.getItem(SIDEBAR_KEY) !== 'false')
+  const useStatuses = ref<boolean>(localStorage.getItem(USE_STATUS_KEY) === 'true')
+  const statusOptions = ref<StatusDefinition[]>(loadSavedStatuses())
 
   let saveTimer: number | null = null
+
+  const persistStatuses = () => {
+    localStorage.setItem(STATUSES_KEY, JSON.stringify(statusOptions.value))
+  }
+
+  const setUseStatuses = (enabled: boolean) => {
+    useStatuses.value = enabled
+    localStorage.setItem(USE_STATUS_KEY, String(enabled))
+    if (!enabled && filter.value.kind === 'status') {
+      filter.value = { kind: 'all' }
+    }
+  }
+
+  const addStatusOption = (label: string, color: string) => {
+    const trimmed = label.trim()
+    if (!trimmed) return
+    let value = slugify(trimmed)
+    while (statusOptions.value.some((s) => s.value === value)) {
+      value = `${slugify(trimmed)}-${Math.random().toString(36).slice(2, 5)}`
+    }
+    statusOptions.value.push({ value, label: trimmed, color: color || '#C49A6C' })
+    persistStatuses()
+  }
+
+  const updateStatusOption = (
+    value: string,
+    patch: Partial<Pick<StatusDefinition, 'label' | 'color'>>
+  ) => {
+    const target = statusOptions.value.find((s) => s.value === value)
+    if (!target) return
+    if (typeof patch.label === 'string' && patch.label.trim()) {
+      target.label = patch.label.trim()
+    }
+    if (typeof patch.color === 'string' && patch.color.trim()) {
+      target.color = patch.color
+    }
+    persistStatuses()
+  }
+
+  const removeStatusOption = (value: string) => {
+    if (value === 'none') return
+    statusOptions.value = statusOptions.value.filter((s) => s.value !== value)
+    if (filter.value.kind === 'status' && filter.value.status === value) {
+      filter.value = { kind: 'all' }
+    }
+    persistStatuses()
+  }
+
+  const resetStatusOptions = () => {
+    statusOptions.value = DEFAULT_STATUS_OPTIONS.map((s) => ({ ...s }))
+    persistStatuses()
+  }
 
   const toggleFocusMode = () => {
     focusMode.value = !focusMode.value
@@ -136,13 +307,8 @@ export function useNotes() {
   })
 
   const statusCounts = computed<Record<NoteStatus, number>>(() => {
-    const map: Record<NoteStatus, number> = {
-      none: 0,
-      active: 0,
-      onHold: 0,
-      completed: 0,
-      dropped: 0,
-    }
+    const map: Record<NoteStatus, number> = {}
+    for (const s of statusOptions.value) map[s.value] = 0
     for (const n of notes.value) {
       map[n.meta.status] = (map[n.meta.status] || 0) + 1
     }
@@ -248,7 +414,7 @@ export function useNotes() {
         return f.name
       case 'status':
         return (
-          STATUS_OPTIONS.find((s) => s.value === f.status)?.label || 'Status'
+          statusOptions.value.find((s) => s.value === f.status)?.label || 'Status'
         )
       case 'tag':
         return `#${f.tag}`
@@ -268,6 +434,8 @@ export function useNotes() {
     loading.value = true
     errorMsg.value = null
     setTheme(theme.value)
+    applyTypography()
+    void loadSystemFonts()
     try {
       const snap = await apiLoadWorkspace()
       applySnapshot(snap, true)
@@ -619,10 +787,17 @@ export function useNotes() {
     saveState,
     errorMsg,
     theme,
+    fontFamily,
+    customFont,
+    systemFonts,
+    fontSize,
+    zoom,
     editorMode,
     vimMode,
     focusMode,
     sidebarOpen,
+    useStatuses,
+    statusOptions,
     commandPaletteOpen,
     allTags,
     statusCounts,
@@ -634,6 +809,13 @@ export function useNotes() {
     resetWorkspaceDir,
     pickWorkspaceDir,
     setTheme,
+    setFontFamily,
+    setCustomFont,
+    setFontSize,
+    setZoom,
+    zoomIn,
+    zoomOut,
+    resetZoom,
     toggleTheme,
     setEditorMode,
     cycleEditorMode,
@@ -641,6 +823,11 @@ export function useNotes() {
     toggleVimMode,
     toggleFocusMode,
     toggleSidebar,
+    setUseStatuses,
+    addStatusOption,
+    updateStatusOption,
+    removeStatusOption,
+    resetStatusOptions,
     updateActiveBody,
     updateActiveTitle,
     updateActiveStatus,

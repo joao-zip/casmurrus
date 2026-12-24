@@ -1,4 +1,10 @@
-export type NoteStatus = 'none' | 'active' | 'onHold' | 'completed' | 'dropped'
+export type NoteStatus = string
+
+export interface StatusDefinition {
+  value: string
+  label: string
+  color: string
+}
 
 export type EditorMode = 'edit' | 'split' | 'preview'
 
@@ -9,6 +15,14 @@ export type ThemeMode =
   | 'tokyo-night'
   | 'gruvbox'
   | 'darcula'
+
+export type FontMode =
+  | 'theme'
+  | 'serif'
+  | 'sans'
+  | 'mono'
+  | 'sketch'
+  | 'handwriting'
 
 export interface NoteFrontmatter {
   title: string

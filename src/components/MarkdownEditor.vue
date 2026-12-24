@@ -37,11 +37,14 @@ import {
   toggleItalic,
   toggleStrike,
 } from '../lib/markdownFormatting'
-import type { ThemeMode } from '../types'
+import type { FontMode, ThemeMode } from '../types'
 
 const props = defineProps<{
   modelValue: string
   theme: ThemeMode
+  fontFamily: FontMode
+  customFont: string
+  fontSize: number
   noteId: string
   vimMode: boolean
 }>()
@@ -200,7 +203,12 @@ const darculaSyntax = HighlightStyle.define([
   { tag: t.meta, color: '#6272A4' },
 ])
 
-function buildThemeExtension(mode: ThemeMode) {
+function buildThemeExtension(
+  mode: ThemeMode,
+  fontMode: FontMode,
+  customFont: string,
+  fontSize: number
+) {
   const configs: Record<
     ThemeMode,
     {
@@ -277,6 +285,19 @@ function buildThemeExtension(mode: ThemeMode) {
   }
 
   const p = configs[mode]
+  const fontOverride: Record<FontMode, string> = {
+    theme: p.font,
+    serif: SERIF_FONT,
+    sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    mono: MONO_FONT,
+    sketch: "'Architects Daughter', cursive",
+    handwriting: "'Caveat', cursive",
+  }
+  const safeCustom = customFont.trim().replace(/['"]/g, '')
+  const resolvedFamily = safeCustom
+    ? `'${safeCustom}', ${p.font}`
+    : fontOverride[fontMode] || p.font
+  const resolvedSize = `${fontSize}px`
 
   return [
     EditorView.theme(
@@ -285,10 +306,10 @@ function buildThemeExtension(mode: ThemeMode) {
           height: '100%',
           backgroundColor: 'transparent',
           color: p.text,
-          fontSize: p.fontSize,
+          fontSize: resolvedSize,
         },
         '.cm-scroller': {
-          fontFamily: p.font,
+          fontFamily: resolvedFamily,
           lineHeight: '1.72',
           overflow: 'auto',
           padding: '28px 32px 88px',
@@ -363,7 +384,14 @@ onMounted(() => {
         base: markdownLanguage,
         codeLanguages: languages,
       }),
-      themeCompartment.of(buildThemeExtension(props.theme)),
+      themeCompartment.of(
+        buildThemeExtension(
+          props.theme,
+          props.fontFamily,
+          props.customFont,
+          props.fontSize
+        )
+      ),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           ignoreNextPropUpdate = true
@@ -381,11 +409,13 @@ onMounted(() => {
 })
 
 watch(
-  () => props.theme,
-  (newTheme) => {
+  () => [props.theme, props.fontFamily, props.customFont, props.fontSize] as const,
+  ([newTheme, newFont, newCustomFont, newFontSize]) => {
     if (!view) return
     view.dispatch({
-      effects: themeCompartment.reconfigure(buildThemeExtension(newTheme)),
+      effects: themeCompartment.reconfigure(
+        buildThemeExtension(newTheme, newFont, newCustomFont, newFontSize)
+      ),
     })
   }
 )

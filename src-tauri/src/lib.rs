@@ -562,6 +562,43 @@ fn move_note(app: AppHandle, old_id: String, new_notebook: String) -> Result<Not
     })
 }
 
+#[tauri::command]
+fn list_system_fonts() -> Vec<String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(output) = Command::new("fc-list").args([":", "family"]).output() {
+            if output.status.success() {
+                let text = String::from_utf8_lossy(&output.stdout);
+                let mut set = std::collections::BTreeSet::new();
+                for line in text.lines() {
+                    for part in line.split(',') {
+                        let name = part.trim();
+                        if !name.is_empty() {
+                            set.insert(name.to_string());
+                        }
+                    }
+                }
+                return set.into_iter().collect();
+            }
+        }
+    }
+    Vec::new()
+}
+
+#[tauri::command]
+fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
+    let clamped = factor.clamp(0.8, 1.5);
+    #[cfg(not(target_os = "android"))]
+    {
+        window
+            .set_zoom(clamped)
+            .map_err(|e| format!("Falha ao aplicar zoom: {e}"))?;
+    }
+    #[cfg(target_os = "android")]
+    let _ = (window, clamped);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -570,6 +607,8 @@ pub fn run() {
             set_workspace_dir,
             reset_workspace_dir,
             pick_workspace_dir,
+            list_system_fonts,
+            set_zoom,
             save_note,
             delete_note,
             create_notebook,

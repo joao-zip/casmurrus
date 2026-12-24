@@ -35,7 +35,7 @@ import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import NotebookTree from './components/NotebookTree.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import CasmurrusLogo from './components/CasmurrusLogo.vue'
-import { STATUS_OPTIONS, useNotes } from './store/useNotes'
+import { useNotes } from './store/useNotes'
 import { countTasks, noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
 import type { NoteStatus } from './types'
@@ -254,7 +254,7 @@ const onToggleTask = (index: number) => {
 }
 
 const statusColor = (status: NoteStatus) =>
-  STATUS_OPTIONS.find((s) => s.value === status)?.color || '#6c7280'
+  store.statusOptions.value.find((s) => s.value === status)?.color || '#7A7168'
 
 const notebookOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Sem notebook', icon: 'folder' },
@@ -265,11 +265,13 @@ const notebookOptions = computed<SelectOption[]>(() => [
   })),
 ])
 
-const statusSelectOptions: SelectOption[] = STATUS_OPTIONS.map((st) => ({
-  value: st.value,
-  label: st.label,
-  color: st.color,
-}))
+const statusSelectOptions = computed<SelectOption[]>(() =>
+  store.statusOptions.value.map((st) => ({
+    value: st.value,
+    label: st.label,
+    color: st.color,
+  }))
+)
 
 const noteStats = computed(() => {
   const body = store.activeNote.value?.body || ''
@@ -438,6 +440,15 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   } else if (e.key === '3') {
     e.preventDefault()
     focusPane('editor')
+  } else if (e.key === '+' || e.key === '=') {
+    e.preventDefault()
+    store.zoomIn()
+  } else if (e.key === '-') {
+    e.preventDefault()
+    store.zoomOut()
+  } else if (e.key === '0') {
+    e.preventDefault()
+    store.resetZoom()
   }
 }
 
@@ -500,10 +511,10 @@ onBeforeUnmount(() => {
           <span class="nav-count">{{ store.notes.value.length }}</span>
         </button>
 
-        <div class="nav-section">
+        <div v-if="store.useStatuses.value" class="nav-section">
           <div class="nav-section-title">Status</div>
           <button
-            v-for="st in STATUS_OPTIONS.filter((s) => s.value !== 'none')"
+            v-for="st in store.statusOptions.value.filter((s) => s.value !== 'none')"
             :key="st.value"
             class="nav-item"
             :class="{
@@ -519,7 +530,7 @@ onBeforeUnmount(() => {
             ></span>
             <span class="nav-label">{{ st.label }}</span>
             <span class="nav-count">{{
-              store.statusCounts.value[st.value]
+              store.statusCounts.value[st.value] || 0
             }}</span>
           </button>
         </div>
@@ -633,6 +644,7 @@ onBeforeUnmount(() => {
       </button>
 
       <button
+        v-if="store.useStatuses.value"
         class="rail-btn"
         :class="{ active: store.filter.value.kind === 'status' }"
         title="Filtrar por status"
@@ -644,7 +656,7 @@ onBeforeUnmount(() => {
             backgroundColor:
               store.filter.value.kind === 'status'
                 ? statusColor(store.filter.value.status)
-                : '#4ade80',
+                : '#5A7F54',
           }"
         ></span>
       </button>
@@ -732,7 +744,9 @@ onBeforeUnmount(() => {
             Todas
           </button>
           <button
-            v-for="st in STATUS_OPTIONS.filter((s) => s.value !== 'none')"
+            v-for="st in store.useStatuses.value
+              ? store.statusOptions.value.filter((s) => s.value !== 'none')
+              : []"
             :key="st.value"
             class="mobile-chip"
             :class="{
@@ -796,6 +810,7 @@ onBeforeUnmount(() => {
         >
           <div class="note-card-top">
             <span
+              v-if="store.useStatuses.value"
               class="status-dot"
               :style="{ backgroundColor: statusColor(note.meta.status) }"
             ></span>
@@ -967,6 +982,7 @@ onBeforeUnmount(() => {
           />
 
           <ThemeSelect
+            v-if="store.useStatuses.value"
             :model-value="store.activeNote.value.meta.status"
             :options="statusSelectOptions"
             title="Status"
@@ -1039,6 +1055,9 @@ onBeforeUnmount(() => {
               :model-value="store.activeNote.value.body"
               :note-id="store.activeNote.value.id"
               :theme="store.theme.value"
+              :font-family="store.fontFamily.value"
+              :custom-font="store.customFont.value"
+              :font-size="store.fontSize.value"
               :vim-mode="store.vimMode.value"
               @update:model-value="store.updateActiveBody"
               @scroll-sync="onEditorScroll"
@@ -1148,14 +1167,30 @@ onBeforeUnmount(() => {
     <SettingsModal
       :open="settingsOpen"
       :theme="store.theme.value"
+      :font-family="store.fontFamily.value"
+      :custom-font="store.customFont.value"
+      :system-fonts="store.systemFonts.value"
+      :font-size="store.fontSize.value"
+      :zoom="store.zoom.value"
       :editor-mode="store.editorMode.value"
       :vim-mode="store.vimMode.value"
+      :use-statuses="store.useStatuses.value"
+      :status-options="store.statusOptions.value"
       :workspace-root="store.workspaceRoot.value"
       :workspace-error="workspaceError"
       @close="settingsOpen = false; workspaceError = null"
       @set-theme="store.setTheme"
+      @set-font="store.setFontFamily"
+      @set-custom-font="store.setCustomFont"
+      @set-font-size="store.setFontSize"
+      @set-zoom="store.setZoom"
       @set-mode="store.setEditorMode"
       @set-vim="store.setVimMode"
+      @set-use-statuses="store.setUseStatuses"
+      @add-status="store.addStatusOption"
+      @update-status="store.updateStatusOption"
+      @remove-status="store.removeStatusOption"
+      @reset-statuses="store.resetStatusOptions"
       @set-workspace="handleSetWorkspace"
       @pick-workspace="handlePickWorkspace"
       @reset-workspace="handleResetWorkspace"
