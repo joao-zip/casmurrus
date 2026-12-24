@@ -528,6 +528,25 @@ export function useNotes() {
     void persistNote(note)
   }
 
+  const openWikilink = async (target: string) => {
+    const clean = target.trim()
+    if (!clean) return
+    const key = clean.toLowerCase()
+    const found = notes.value.find((n) => {
+      const idNoExt = n.id.replace(/\.md$/i, '').toLowerCase()
+      return (
+        (n.meta.title || '').trim().toLowerCase() === key ||
+        n.slug.toLowerCase() === key ||
+        idNoExt === key
+      )
+    })
+    if (found) {
+      selectNote(found.id)
+      return
+    }
+    await createNote({ title: clean, body: `# ${clean}\n\n` })
+  }
+
   const togglePinActive = () => {
     const note = activeNote.value
     if (!note) return
@@ -645,14 +664,20 @@ export function useNotes() {
     selectedId.value = note.id
   }
 
-  const createNote = async () => {
+  const createNote = async (opts?: {
+    title?: string
+    body?: string
+    tags?: string[]
+  }) => {
     const notebook =
       filter.value.kind === 'notebook' ? filter.value.name : ''
     const status: NoteStatus =
       filter.value.kind === 'status' ? filter.value.status : 'active'
-    const tags = filter.value.kind === 'tag' ? [filter.value.tag] : []
+    const baseTags = filter.value.kind === 'tag' ? [filter.value.tag] : []
+    const extraTags = (opts?.tags || []).filter((t) => !baseTags.includes(t))
+    const tags = [...baseTags, ...extraTags]
 
-    const title = 'Nova nota'
+    const title = (opts?.title || 'Nova nota').trim() || 'Nova nota'
     let slug = `${slugify(title)}-${Date.now().toString(36).slice(-4)}`
     let id = notebook ? `${notebook}/${slug}.md` : `${slug}.md`
     while (notes.value.some((n) => n.id === id)) {
@@ -669,7 +694,10 @@ export function useNotes() {
       createdAt: nowIso,
       updatedAt: nowIso,
     }
-    const body = `# Nova nota\n\nComece a escrever em Markdown...\n`
+    const body =
+      opts?.body !== undefined
+        ? opts.body
+        : `# ${title}\n\nComece a escrever em Markdown...\n`
     const raw = serializeNote(meta, body)
 
     const modMs = await apiSaveNote(id, raw)
@@ -839,6 +867,7 @@ export function useNotes() {
     clearCompletedTasksInActive,
     createTodoList,
     createNote,
+    openWikilink,
     deleteActiveNote,
     createNotebook,
     renameNotebook,

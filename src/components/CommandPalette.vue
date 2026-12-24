@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { FileText, Plus, Search, SunMoon, Columns2, Terminal, Maximize2, PanelLeft } from 'lucide-vue-next'
+import { FileText, LayoutTemplate, Plus, Search, SunMoon, Columns2, Terminal, Maximize2, PanelLeft } from 'lucide-vue-next'
 import type { Note, ThemeMode } from '../types'
 import { THEME_OPTIONS } from '../store/useNotes'
 
@@ -16,6 +16,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'select', noteId: string): void
   (e: 'create'): void
+  (e: 'open-templates'): void
   (e: 'set-theme', theme: ThemeMode): void
   (e: 'cycle-mode'): void
   (e: 'toggle-vim'): void
@@ -45,6 +46,13 @@ const items = computed<PaletteItem[]>(() => {
       title: 'Nova nota',
       subtitle: 'Atalho: Ctrl+N',
       action: () => emit('create'),
+    },
+    {
+      id: '__templates',
+      kind: 'action',
+      title: 'Nova nota a partir de template...',
+      subtitle: 'Diário, reunião, tarefas, estudo',
+      action: () => emit('open-templates'),
     },
     {
       id: '__mode',
@@ -192,7 +200,9 @@ const onKeydown = (e: KeyboardEvent) => {
                   ? FileText
                   : item.id === '__new'
                     ? Plus
-                    : item.id === '__sidebar'
+                    : item.id === '__templates'
+                      ? LayoutTemplate
+                      : item.id === '__sidebar'
                       ? PanelLeft
                       : item.id === '__focus'
                         ? Maximize2

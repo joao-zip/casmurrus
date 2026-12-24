@@ -26,6 +26,7 @@ import {
   autocompletion,
   completionKeymap,
   startCompletion,
+  type CompletionContext,
 } from '@codemirror/autocomplete'
 import {
   openSearchPanel,
@@ -53,6 +54,7 @@ const props = defineProps<{
   fontSize: number
   noteId: string
   vimMode: boolean
+  noteLinks: { id: string; title: string; notebook: string }[]
 }>()
 
 const emit = defineEmits<{
@@ -467,8 +469,30 @@ onMounted(() => {
       EditorView.lineWrapping,
       placeholder('Comece a escrever em Markdown... (Ctrl+Espaço para inserir)'),
       autocompletion({
-        override: [markdownCompletionSource],
-        activateOnTyping: false,
+        override: [
+          (context: CompletionContext) => {
+            const match = context.matchBefore(/\[\[[^\]\n]*/)
+            if (!match) return null
+            const query = match.text.slice(2).toLowerCase()
+            const after = context.state.doc.sliceString(context.pos, context.pos + 2)
+            const closing = after === ']]' ? '' : ']]'
+            const options = props.noteLinks
+              .filter((n) => !query || n.title.toLowerCase().includes(query))
+              .slice(0, 20)
+              .map((n) => ({
+                label: n.title,
+                detail: n.notebook || 'Raiz',
+                apply: `${n.title}${closing}`,
+              }))
+            return {
+              from: match.from + 2,
+              options,
+              filter: false,
+            }
+          },
+          markdownCompletionSource,
+        ],
+        activateOnTyping: true,
         icons: false,
       }),
       keymap.of([

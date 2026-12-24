@@ -13,6 +13,7 @@ import {
   Hash,
   Heading2,
   Italic,
+  LayoutTemplate,
   Link2,
   List,
   Maximize2,
@@ -34,10 +35,12 @@ import SettingsModal from './components/SettingsModal.vue'
 import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import NotebookTree from './components/NotebookTree.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
+import TemplateModal from './components/TemplateModal.vue'
 import CasmurrusLogo from './components/CasmurrusLogo.vue'
 import { useNotes } from './store/useNotes'
 import { countTasks, noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
+import type { NoteTemplate } from './lib/templates'
 import type { NoteStatus } from './types'
 
 const store = useNotes()
@@ -45,7 +48,26 @@ const newNotebookOpen = ref(false)
 const newNotebookName = ref('')
 const newTagText = ref('')
 const settingsOpen = ref(false)
+const templateModalOpen = ref(false)
 const workspaceError = ref<string | null>(null)
+
+const noteLinks = computed(() =>
+  store.notes.value.map((n) => ({
+    id: n.id,
+    title: n.meta.title || n.slug,
+    notebook: n.notebook,
+  }))
+)
+
+const createFromTemplate = async (tpl: NoteTemplate) => {
+  templateModalOpen.value = false
+  await store.createNote({
+    title: tpl.title(),
+    body: tpl.body(),
+    tags: tpl.tags,
+  })
+  if (isMobile.value) mobileView.value = 'note'
+}
 const expandedNotebooks = ref<Record<string, boolean>>({})
 
 const confirmState = ref<{
@@ -389,6 +411,10 @@ const handleSidebarKeydown = (e: KeyboardEvent) => {
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && confirmState.value.open) {
     confirmState.value.open = false
+    return
+  }
+  if (e.key === 'Escape' && templateModalOpen.value) {
+    templateModalOpen.value = false
     return
   }
   if (e.key === 'Escape' && settingsOpen.value) {
@@ -737,13 +763,22 @@ onBeforeUnmount(() => {
         </div>
         <div class="list-title-row">
           <h2>{{ store.filterHeading.value }}</h2>
-          <button
-            class="btn-primary-sm"
-            title="Nova nota (Ctrl+N)"
-            @click="store.createNote().then(() => { if (isMobile) mobileView = 'note' })"
-          >
-            <Plus :size="15" />
-          </button>
+          <div class="list-title-actions">
+            <button
+              class="icon-btn"
+              title="Novo a partir de template"
+              @click="templateModalOpen = true"
+            >
+              <LayoutTemplate :size="15" />
+            </button>
+            <button
+              class="btn-primary-sm"
+              title="Nova nota (Ctrl+N)"
+              @click="store.createNote().then(() => { if (isMobile) mobileView = 'note' })"
+            >
+              <Plus :size="15" />
+            </button>
+          </div>
         </div>
         <div v-if="isMobile" class="mobile-chips">
           <button
@@ -1069,6 +1104,7 @@ onBeforeUnmount(() => {
               :custom-font="store.customFont.value"
               :font-size="store.fontSize.value"
               :vim-mode="store.vimMode.value"
+              :note-links="noteLinks"
               @update:model-value="store.updateActiveBody"
               @scroll-sync="onEditorScroll"
             />
@@ -1084,6 +1120,7 @@ onBeforeUnmount(() => {
             :theme="store.theme.value"
             @scroll-sync="onPreviewScroll"
             @toggle-task="onToggleTask"
+            @open-wikilink="store.openWikilink"
           />
         </div>
 
@@ -1151,7 +1188,7 @@ onBeforeUnmount(() => {
         <CasmurrusLogo class="empty-logo" />
         <h3>Nenhuma nota selecionada</h3>
         <p>Crie uma nova nota com <code>Ctrl+N</code> ou busque com <code>Ctrl+K</code>.</p>
-        <button class="btn-primary" @click="store.createNote">
+        <button class="btn-primary" @click="store.createNote()">
           <Plus :size="16" />
           Nova nota
         </button>
@@ -1167,6 +1204,7 @@ onBeforeUnmount(() => {
       @close="store.commandPaletteOpen.value = false"
       @select="store.selectNote"
       @create="store.createNote"
+      @open-templates="templateModalOpen = true"
       @set-theme="store.setTheme"
       @cycle-mode="store.cycleEditorMode"
       @toggle-vim="store.toggleVimMode"
@@ -1204,6 +1242,12 @@ onBeforeUnmount(() => {
       @set-workspace="handleSetWorkspace"
       @pick-workspace="handlePickWorkspace"
       @reset-workspace="handleResetWorkspace"
+    />
+
+    <TemplateModal
+      :open="templateModalOpen"
+      @close="templateModalOpen = false"
+      @select="createFromTemplate"
     />
 
     <ConfirmModal

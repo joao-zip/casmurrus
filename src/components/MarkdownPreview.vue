@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'scroll-sync', ratio: number): void
   (e: 'toggle-task', index: number): void
+  (e: 'open-wikilink', target: string): void
 }>()
 
 const scrollEl = ref<HTMLDivElement | null>(null)
@@ -100,7 +101,17 @@ async function renderMermaidDiagrams() {
 
 const onArticleClick = (e: MouseEvent) => {
   const target = e.target as HTMLElement | null
-  if (!target || !target.matches('input.task-list-item-checkbox')) return
+  if (!target) return
+
+  const wiki = target.closest<HTMLAnchorElement>('a.wikilink')
+  if (wiki) {
+    e.preventDefault()
+    const dest = wiki.getAttribute('data-wikilink') || ''
+    if (dest) emit('open-wikilink', dest)
+    return
+  }
+
+  if (!target.matches('input.task-list-item-checkbox')) return
   const root = articleEl.value
   if (!root) return
   const boxes = Array.from(

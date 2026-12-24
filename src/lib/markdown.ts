@@ -156,8 +156,46 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   return self.renderToken(tokens, idx, options)
 }
 
+/**
+ * Lightweight markdown-it plugin for Obsidian-style [[wikilinks]].
+ */
+function wikilinkPlugin(md: MarkdownIt): void {
+  md.inline.ruler.after('link', 'wikilink', (state, silent) => {
+    const start = state.pos
+    if (state.src.charCodeAt(start) !== 0x5b || state.src.charCodeAt(start + 1) !== 0x5b) {
+      return false
+    }
+    const end = state.src.indexOf(']]', start + 2)
+    if (end === -1) return false
+
+    const raw = state.src.slice(start + 2, end).trim()
+    if (!raw || raw.includes('\n')) return false
+
+    const pipeIdx = raw.indexOf('|')
+    const target = (pipeIdx === -1 ? raw : raw.slice(0, pipeIdx)).trim()
+    const label = (pipeIdx === -1 ? raw : raw.slice(pipeIdx + 1)).trim() || target
+    if (!target) return false
+
+    if (!silent) {
+      const token = state.push('wikilink', 'a', 0)
+      token.content = label
+      token.meta = { target }
+    }
+    state.pos = end + 2
+    return true
+  })
+
+  md.renderer.rules.wikilink = (tokens, idx) => {
+    const token = tokens[idx]
+    const target = md.utils.escapeHtml(String(token.meta?.target || ''))
+    const label = md.utils.escapeHtml(token.content)
+    return `<a href="#" class="wikilink" data-wikilink="${target}">${label}</a>`
+  }
+}
+
 md.use(taskLists, { enabled: true, label: true })
 md.use(katexPlugin)
+md.use(wikilinkPlugin)
 
 export function renderMarkdown(source: string): string {
   return md.render(source || '')
