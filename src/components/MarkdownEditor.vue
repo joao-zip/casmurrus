@@ -27,6 +27,11 @@ import {
   completionKeymap,
   startCompletion,
 } from '@codemirror/autocomplete'
+import {
+  openSearchPanel,
+  search,
+  searchKeymap,
+} from '@codemirror/search'
 import { tags as t } from '@lezer/highlight'
 import { vim } from '@replit/codemirror-vim'
 import { markdownCompletionSource } from '../lib/markdownSnippets'
@@ -37,6 +42,7 @@ import {
   toggleItalic,
   toggleStrike,
 } from '../lib/markdownFormatting'
+import { apiSaveImageAsset } from '../lib/storage'
 import type { FontMode, ThemeMode } from '../types'
 
 const props = defineProps<{
@@ -349,12 +355,109 @@ const onEditorScroll = () => {
   emit('scroll-sync', ratio)
 }
 
+function extFromImageFile(file: File): string {
+  const nameExt = file.name.split('.').pop()?.toLowerCase()
+  if (nameExt && ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(nameExt)) {
+    return nameExt
+  }
+  if (file.type === 'image/jpeg') return 'jpg'
+  if (file.type === 'image/gif') return 'gif'
+  if (file.type === 'image/webp') return 'webp'
+  if (file.type === 'image/svg+xml') return 'svg'
+  return 'png'
+}
+
+async function insertImageFiles(
+  targetView: EditorView,
+  files: File[],
+  insertPos?: number
+) {
+  const images = files.filter((f) => f.type.startsWith('image/'))
+  if (images.length === 0) return
+
+  const snippets: string[] = []
+  for (const file of images) {
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer())
+      const ext = extFromImageFile(file)
+      const relPath = await apiSaveImageAsset(buf, ext)
+      const alt = file.name ? file.name.replace(/\.[^.]+$/, '') : 'imagem'
+      snippets.push(`![${alt}](${relPath})`)
+    } catch {
+      // ignore failed image save silently
+    }
+  }
+  if (snippets.length === 0) return
+
+  const text = snippets.join('\n')
+  const pos = insertPos ?? targetView.state.selection.main.from
+  targetView.dispatch({
+    changes: { from: pos, to: pos, insert: text },
+    selection: { anchor: pos + text.length },
+    userEvent: 'input.paste',
+  })
+  targetView.focus()
+}
+
+const imageDomHandlers = EditorView.domEventHandlers({
+  paste(event, targetView) {
+    const items = event.clipboardData?.items
+    if (!items) return false
+    const files: File[] = []
+    for (const item of Array.from(items)) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile()
+        if (f) files.push(f)
+      }
+    }
+    if (files.length === 0) return false
+    event.preventDefault()
+    void insertImageFiles(targetView, files)
+    return true
+  },
+  dragover(event) {
+    const types = event.dataTransfer?.types
+    if (types && Array.from(types).includes('Files')) {
+      event.preventDefault()
+      return true
+    }
+    return false
+  },
+  drop(event, targetView) {
+    const fileList = event.dataTransfer?.files
+    if (!fileList || fileList.length === 0) return false
+    const images = Array.from(fileList).filter((f) => f.type.startsWith('image/'))
+    if (images.length === 0) return false
+    event.preventDefault()
+    const coords = targetView.posAtCoords({ x: event.clientX, y: event.clientY })
+    void insertImageFiles(targetView, images, coords ?? undefined)
+    return true
+  },
+})
+
+const ptBrSearchPhrases = EditorState.phrases.of({
+  Find: 'Buscar',
+  Replace: 'Substituir',
+  next: 'próximo',
+  previous: 'anterior',
+  all: 'tudo',
+  'match case': 'diferenciar maiúsculas',
+  'by word': 'palavra inteira',
+  regexp: 'regex',
+  replace: 'substituir',
+  'replace all': 'substituir tudo',
+  close: 'fechar',
+})
+
 onMounted(() => {
   if (!container.value) return
 
   const state = EditorState.create({
     doc: props.modelValue,
     extensions: [
+      ptBrSearchPhrases,
+      imageDomHandlers,
+      search({ top: true }),
       vimCompartment.of(props.vimMode ? vim() : []),
       history(),
       drawSelection(),
@@ -375,6 +478,7 @@ onMounted(() => {
         { key: 'Mod-Shift-s', run: toggleStrike },
         { key: 'Mod-Shift-c', run: toggleInlineCode },
         { key: 'Mod-l', run: insertLink },
+        ...searchKeymap,
         ...completionKeymap,
         ...defaultKeymap,
         ...historyKeymap,
@@ -452,6 +556,10 @@ const insertLinePrefix = (prefix: string) => {
 
 defineExpose({
   focus: () => view?.focus(),
+  openSearch: () => {
+    if (!view) return
+    openSearchPanel(view)
+  },
   setScrollRatio: (ratio: number) => {
     if (!view) return
     const el = view.scrollDOM

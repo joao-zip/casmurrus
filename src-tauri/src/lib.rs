@@ -562,6 +562,115 @@ fn move_note(app: AppHandle, old_id: String, new_notebook: String) -> Result<Not
     })
 }
 
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    fn val(b: u8) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let clean: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if clean.len() % 4 != 0 {
+        return Err("Base64 inválido".into());
+    }
+    let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+    for chunk in clean.chunks(4) {
+        let a = val(chunk[0]).ok_or("Base64 inválido")?;
+        let b = val(chunk[1]).ok_or("Base64 inválido")?;
+        out.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' {
+            let c = val(chunk[2]).ok_or("Base64 inválido")?;
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3]).ok_or("Base64 inválido")?;
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+#[tauri::command]
+fn save_image_asset(
+    app: AppHandle,
+    data_base64: String,
+    ext: String,
+) -> Result<String, String> {
+    let safe_ext = match ext.trim().trim_start_matches('.').to_ascii_lowercase().as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" => {
+            ext.trim().trim_start_matches('.').to_ascii_lowercase()
+        }
+        _ => "png".to_string(),
+    };
+    let bytes = decode_base64(&data_base64)?;
+    let root = active_workspace_dir(&app);
+    let assets_dir = root.join("assets");
+    fs::create_dir_all(&assets_dir)
+        .map_err(|e| format!("Falha ao criar pasta assets: {e}"))?;
+
+    let now_ns = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let file_name = format!("img-{now_ns}.{safe_ext}");
+    let target = assets_dir.join(&file_name);
+    fs::write(&target, &bytes).map_err(|e| format!("Falha ao salvar imagem: {e}"))?;
+    Ok(format!("assets/{file_name}"))
+}
+
+#[tauri::command]
+fn read_image_asset(app: AppHandle, rel_path: String) -> Result<String, String> {
+    let cleaned = rel_path.trim().trim_start_matches("./");
+    let root = active_workspace_dir(&app);
+    let target = resolve_safe_path(&root, cleaned)?;
+    let bytes = fs::read(&target).map_err(|e| format!("Imagem não encontrada: {e}"))?;
+    let mime = match target
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        _ => "image/png",
+    };
+    let b64 = encode_base64(&bytes);
+    Ok(format!("data:{mime};base64,{b64}"))
+}
+
 #[tauri::command]
 fn list_system_fonts() -> Vec<String> {
     #[cfg(not(target_os = "android"))]
@@ -609,6 +718,8 @@ pub fn run() {
             pick_workspace_dir,
             list_system_fonts,
             set_zoom,
+            save_image_asset,
+            read_image_asset,
             save_note,
             delete_note,
             create_notebook,

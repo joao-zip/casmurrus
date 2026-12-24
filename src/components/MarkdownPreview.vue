@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import mermaid from 'mermaid'
 import { renderMarkdown } from '../lib/markdown'
+import { apiReadImageAsset } from '../lib/storage'
 import type { ThemeMode } from '../types'
 
 const props = defineProps<{
@@ -21,6 +22,29 @@ const renderedHtml = computed(() => renderMarkdown(props.content))
 
 let renderSeq = 0
 let lastInitializedTheme = ''
+const assetCache = new Map<string, string>()
+
+async function resolveLocalImages() {
+  await nextTick()
+  const root = articleEl.value
+  if (!root) return
+  const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('img'))
+  for (const img of imgs) {
+    const rawSrc = img.getAttribute('src') || ''
+    const clean = rawSrc.replace(/^\.\//, '')
+    if (!clean.startsWith('assets/')) continue
+    const cached = assetCache.get(clean)
+    if (cached) {
+      img.src = cached
+      continue
+    }
+    const dataUrl = await apiReadImageAsset(clean)
+    if (dataUrl) {
+      assetCache.set(clean, dataUrl)
+      img.src = dataUrl
+    }
+  }
+}
 
 const isDarkTheme = (t: ThemeMode) => t !== 'light'
 
@@ -106,12 +130,14 @@ const setScrollRatio = (ratio: number) => {
 
 onMounted(() => {
   void renderMermaidDiagrams()
+  void resolveLocalImages()
 })
 
 watch(
   () => [renderedHtml.value, props.theme],
   () => {
     void renderMermaidDiagrams()
+    void resolveLocalImages()
   }
 )
 

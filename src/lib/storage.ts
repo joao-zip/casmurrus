@@ -75,6 +75,47 @@ export async function apiSetZoom(factor: number): Promise<void> {
   }
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(binary)
+}
+
+function mimeFromExt(ext: string): string {
+  const clean = ext.toLowerCase().replace(/^\./, '')
+  if (clean === 'jpg' || clean === 'jpeg') return 'image/jpeg'
+  if (clean === 'gif') return 'image/gif'
+  if (clean === 'webp') return 'image/webp'
+  if (clean === 'svg') return 'image/svg+xml'
+  return 'image/png'
+}
+
+export async function apiSaveImageAsset(
+  bytes: Uint8Array,
+  ext: string
+): Promise<string> {
+  const dataBase64 = bytesToBase64(bytes)
+  if (isTauri()) {
+    return invoke<string>('save_image_asset', { dataBase64, ext })
+  }
+  return `data:${mimeFromExt(ext)};base64,${dataBase64}`
+}
+
+export async function apiReadImageAsset(relPath: string): Promise<string | null> {
+  if (relPath.startsWith('data:')) return relPath
+  if (isTauri()) {
+    try {
+      return await invoke<string>('read_image_asset', { relPath })
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 export async function apiRenameNotebook(
   oldName: string,
   newName: string

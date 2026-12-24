@@ -129,6 +129,7 @@ const themePreviews: Record<
 
 const shortcuts = [
   { keys: 'Ctrl + K', label: 'Busca rápida e comandos' },
+  { keys: 'Ctrl + F', label: 'Buscar e substituir na nota' },
   { keys: 'Ctrl + N', label: 'Criar nova nota' },
   { keys: 'Ctrl + Espaço', label: 'Inserir snippet Markdown (tabela, título, etc.)' },
   { keys: 'Ctrl + B / I', label: 'Negrito / Itálico no editor' },

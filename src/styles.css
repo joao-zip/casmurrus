@@ -1405,6 +1405,15 @@ select option {
   margin: 2em 0;
 }
 
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 14px 0;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+}
+
 /* Highlight.js tokens */
 .hljs-keyword,
 .hljs-selector-tag,
@@ -2451,6 +2460,117 @@ select option {
   padding: 7px 10px !important;
   font-size: 12px;
   font-family: var(--font-ui);
+}
+
+/* Search & Replace Panel (@codemirror/search) */
+.cm-panels {
+  background: var(--bg-list) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+.cm-panels.cm-panels-top {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.cm-panel.cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px !important;
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.cm-panel.cm-search br {
+  flex-basis: 100%;
+  height: 0;
+  display: block;
+}
+
+.cm-panel.cm-search .cm-textfield {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  outline: none;
+  min-width: 170px;
+  transition: border-color 140ms ease;
+}
+
+.cm-panel.cm-search .cm-textfield:focus {
+  border-color: var(--accent);
+}
+
+.cm-panel.cm-search .cm-button {
+  background: var(--bg-editor);
+  background-image: none;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 4px 9px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cm-panel.cm-search .cm-button:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.cm-panel.cm-search .cm-button:active {
+  background: var(--bg-active);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cm-panel.cm-search input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.cm-panel.cm-search button[name='close'] {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cm-panel.cm-search button[name='close']:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.cm-searchMatch {
+  background-color: var(--accent-soft) !important;
+  outline: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+
+.cm-searchMatch.cm-searchMatch-selected {
+  background-color: var(--accent) !important;
+  color: var(--accent-contrast) !important;
+  outline: none;
 }
 
 /* ==========================================================================

@@ -412,6 +412,16 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key.toLowerCase() === 'f' && e.shiftKey) {
     e.preventDefault()
     store.toggleFocusMode()
+  } else if (e.key.toLowerCase() === 'f' && !e.shiftKey) {
+    if (store.activeNote.value) {
+      e.preventDefault()
+      if (store.editorMode.value === 'preview') {
+        store.setEditorMode('split')
+      }
+      requestAnimationFrame(() => {
+        editorRef.value?.openSearch()
+      })
+    }
   } else if (e.key === '\\') {
     e.preventDefault()
     if (!store.focusMode.value) {
