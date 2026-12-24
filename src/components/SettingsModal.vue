@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Check, Columns2, Eye, Folder, FolderOpen, Keyboard, Minus, PenLine, Plus, RotateCcw, Tag, Terminal, Trash2, X } from 'lucide-vue-next'
+import { Check, Columns2, Download, Eye, Folder, FolderOpen, Keyboard, Minus, PenLine, Plus, RefreshCw, RotateCcw, Tag, Terminal, Trash2, X } from 'lucide-vue-next'
 import type { EditorMode, FontMode, StatusDefinition, ThemeMode } from '../types'
 import { FONT_OPTIONS, THEME_OPTIONS } from '../store/useNotes'
 import { isTauri } from '../lib/storage'
@@ -45,6 +45,48 @@ const customFontDraft = ref(props.customFont)
 const newStatusLabel = ref('')
 const newStatusColor = ref('#C49A6C')
 const desktopMode = isTauri()
+
+const updateStatus = ref<'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'error'>('idle')
+const updateVersion = ref('')
+const updateMessage = ref('')
+let pendingUpdate: { downloadAndInstall: () => Promise<void> } | null = null
+
+const checkForUpdates = async () => {
+  if (!desktopMode) return
+  updateStatus.value = 'checking'
+  updateMessage.value = ''
+  try {
+    const { check } = await import('@tauri-apps/plugin-updater')
+    const update = await check()
+    if (update) {
+      pendingUpdate = update
+      updateVersion.value = update.version
+      updateStatus.value = 'available'
+    } else {
+      pendingUpdate = null
+      updateStatus.value = 'uptodate'
+    }
+  } catch (err) {
+    updateStatus.value = 'error'
+    updateMessage.value =
+      err instanceof Error ? err.message : 'Não foi possível verificar atualizações.'
+  }
+}
+
+const installUpdate = async () => {
+  if (!pendingUpdate) return
+  updateStatus.value = 'downloading'
+  updateMessage.value = ''
+  try {
+    await pendingUpdate.downloadAndInstall()
+    const { relaunch } = await import('@tauri-apps/plugin-process')
+    await relaunch()
+  } catch (err) {
+    updateStatus.value = 'error'
+    updateMessage.value =
+      err instanceof Error ? err.message : 'Falha ao instalar atualização.'
+  }
+}
 
 const applyCustomFont = () => {
   emit('set-custom-font', customFontDraft.value)
@@ -505,6 +547,54 @@ const shortcuts = [
             <div v-else class="settings-path">
               <Folder :size="15" class="settings-path-icon" />
               <code>{{ workspaceRoot || 'localStorage (modo navegador)' }}</code>
+            </div>
+          </section>
+
+          <section v-if="desktopMode" class="settings-section">
+            <h3>Atualizações</h3>
+            <div class="settings-toggle-row">
+              <div class="settings-toggle-info">
+                <span class="settings-toggle-title">
+                  <template v-if="updateStatus === 'available'">
+                    Nova versão disponível: v{{ updateVersion }}
+                  </template>
+                  <template v-else-if="updateStatus === 'uptodate'">
+                    Você já está na versão mais recente.
+                  </template>
+                  <template v-else-if="updateStatus === 'downloading'">
+                    Baixando e instalando v{{ updateVersion }}...
+                  </template>
+                  <template v-else-if="updateStatus === 'checking'">
+                    Verificando atualizações...
+                  </template>
+                  <template v-else>
+                    Verificar novas versões
+                  </template>
+                </span>
+                <span v-if="updateStatus === 'error'" class="settings-error">
+                  {{ updateMessage }}
+                </span>
+              </div>
+
+              <button
+                v-if="updateStatus === 'available'"
+                type="button"
+                class="btn-ghost-sm primary"
+                @click="installUpdate"
+              >
+                <Download :size="13" />
+                Atualizar
+              </button>
+              <button
+                v-else
+                type="button"
+                class="btn-ghost-sm"
+                :disabled="updateStatus === 'checking' || updateStatus === 'downloading'"
+                @click="checkForUpdates"
+              >
+                <RefreshCw :size="13" />
+                Verificar
+              </button>
             </div>
           </section>
 
