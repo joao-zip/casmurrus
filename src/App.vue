@@ -384,6 +384,9 @@ const handleNoteListKeydown = (e: KeyboardEvent) => {
   } else if (e.key === 'h' || e.key === 'ArrowLeft') {
     e.preventDefault()
     focusPane('sidebar')
+  } else if (e.key === 'Delete' && store.activeNote.value) {
+    e.preventDefault()
+    requestDeleteNote()
   }
 }
 
@@ -420,6 +423,32 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && settingsOpen.value) {
     settingsOpen.value = false
     return
+  }
+  if (
+    e.key === 'Delete' &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    !confirmState.value.open &&
+    !settingsOpen.value &&
+    !templateModalOpen.value &&
+    !store.commandPaletteOpen.value &&
+    store.activeNote.value
+  ) {
+    const target = e.target as HTMLElement | null
+    const isEditable =
+      !target ||
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable ||
+      Boolean(target.closest('.cm-editor'))
+    if (!isEditable) {
+      e.preventDefault()
+      requestDeleteNote()
+      return
+    }
   }
   if (e.altKey && !e.ctrlKey && !e.metaKey) {
     const key = e.key.toLowerCase()

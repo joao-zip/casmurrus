@@ -183,6 +183,7 @@ const shortcuts = [
   { keys: 'Ctrl + Shift + F', label: 'Ativar / sair do Modo Foco' },
   { keys: 'Ctrl + 1 / 2 / 3', label: 'Focar Sidebar / Lista / Editor' },
   { keys: 'Alt + J / K', label: 'Próxima / nota anterior' },
+  { keys: 'Delete', label: 'Excluir nota ativa (fora do editor)' },
   { keys: 'Ctrl + + / − / 0', label: 'Zoom da tela (aumentar / diminuir / 100%)' },
   { keys: 'Ctrl + ,', label: 'Abrir configurações' },
 ]
