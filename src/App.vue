@@ -40,7 +40,13 @@ import CasmurrusLogo from './components/CasmurrusLogo.vue'
 import { useNotes } from './store/useNotes'
 import { countTasks, noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
-import type { NoteTemplate } from './lib/templates'
+import {
+  applyTemplateVariables,
+  loadTemplates,
+  resetTemplatesStorage,
+  saveTemplates,
+  type NoteTemplate,
+} from './lib/templates'
 import type { NoteStatus, SortMode } from './types'
 
 const store = useNotes()
@@ -59,14 +65,37 @@ const noteLinks = computed(() =>
   }))
 )
 
+const templates = ref<NoteTemplate[]>(loadTemplates())
+
 const createFromTemplate = async (tpl: NoteTemplate) => {
   templateModalOpen.value = false
   await store.createNote({
-    title: tpl.title(),
-    body: tpl.body(),
+    title: applyTemplateVariables(tpl.titleTemplate),
+    body: applyTemplateVariables(tpl.bodyTemplate),
     tags: tpl.tags,
   })
   if (isMobile.value) mobileView.value = 'note'
+}
+
+const saveTemplate = (tpl: NoteTemplate) => {
+  const idx = templates.value.findIndex((t) => t.id === tpl.id)
+  if (idx === -1) {
+    templates.value = [...templates.value, tpl]
+  } else {
+    const next = [...templates.value]
+    next[idx] = tpl
+    templates.value = next
+  }
+  saveTemplates(templates.value)
+}
+
+const removeTemplate = (id: string) => {
+  templates.value = templates.value.filter((t) => t.id !== id)
+  saveTemplates(templates.value)
+}
+
+const resetTemplates = () => {
+  templates.value = resetTemplatesStorage()
 }
 const expandedNotebooks = ref<Record<string, boolean>>({})
 
@@ -1293,8 +1322,12 @@ onBeforeUnmount(() => {
 
     <TemplateModal
       :open="templateModalOpen"
+      :templates="templates"
       @close="templateModalOpen = false"
       @select="createFromTemplate"
+      @save="saveTemplate"
+      @remove="removeTemplate"
+      @reset="resetTemplates"
     />
 
     <ConfirmModal
