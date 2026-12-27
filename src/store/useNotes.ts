@@ -6,6 +6,7 @@ import type {
   Note,
   NotebookTreeNode,
   NoteStatus,
+  SortMode,
   StatusDefinition,
   ThemeMode,
   WorkspaceSnapshot,
@@ -34,6 +35,7 @@ const ZOOM_KEY = 'casmurrus.zoom'
 const MODE_KEY = 'casmurrus.editorMode'
 const VIM_KEY = 'casmurrus.vimMode'
 const SIDEBAR_KEY = 'casmurrus.sidebarOpen'
+const SORT_KEY = 'casmurrus.sortMode'
 const USE_STATUS_KEY = 'casmurrus.useStatuses'
 const STATUSES_KEY = 'casmurrus.statuses'
 
@@ -97,6 +99,14 @@ export function useNotes() {
   const selectedId = ref<string | null>(null)
   const filter = ref<ActiveFilter>({ kind: 'all' })
   const listSearch = ref('')
+  const storedSort = localStorage.getItem(SORT_KEY) as SortMode | null
+  const sortMode = ref<SortMode>(
+    storedSort === 'title' || storedSort === 'created' ? storedSort : 'updated'
+  )
+  const setSortMode = (mode: SortMode) => {
+    sortMode.value = mode
+    localStorage.setItem(SORT_KEY, mode)
+  }
   const loading = ref(true)
   const saveState = ref<'saved' | 'saving' | 'error'>('saved')
   const errorMsg = ref<string | null>(null)
@@ -400,6 +410,16 @@ export function useNotes() {
       .sort((a, b) => {
         if (a.meta.pinned !== b.meta.pinned) {
           return a.meta.pinned ? -1 : 1
+        }
+        if (sortMode.value === 'title') {
+          const at = (a.meta.title || a.slug).toLowerCase()
+          const bt = (b.meta.title || b.slug).toLowerCase()
+          return at.localeCompare(bt, 'pt-BR')
+        }
+        if (sortMode.value === 'created') {
+          const ac = Date.parse(a.meta.createdAt) || a.modifiedMs
+          const bc = Date.parse(b.meta.createdAt) || b.modifiedMs
+          return bc - ac
         }
         return b.modifiedMs - a.modifiedMs
       })
@@ -811,6 +831,8 @@ export function useNotes() {
     filter,
     filterHeading,
     listSearch,
+    sortMode,
+    setSortMode,
     loading,
     saveState,
     errorMsg,

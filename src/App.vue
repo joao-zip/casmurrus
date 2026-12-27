@@ -41,7 +41,7 @@ import { useNotes } from './store/useNotes'
 import { countTasks, noteSnippet } from './lib/frontmatter'
 import { toggleTaskCheckboxAtIndex } from './lib/markdown'
 import type { NoteTemplate } from './lib/templates'
-import type { NoteStatus } from './types'
+import type { NoteStatus, SortMode } from './types'
 
 const store = useNotes()
 const newNotebookOpen = ref(false)
@@ -294,6 +294,12 @@ const statusSelectOptions = computed<SelectOption[]>(() =>
     color: st.color,
   }))
 )
+
+const sortSelectOptions: SelectOption[] = [
+  { value: 'updated', label: 'Mais recentes' },
+  { value: 'title', label: 'Título (A–Z)' },
+  { value: 'created', label: 'Data de criação' },
+]
 
 const noteStats = computed(() => {
   const body = store.activeNote.value?.body || ''
@@ -861,6 +867,18 @@ onBeforeUnmount(() => {
           >
             <X :size="12" />
           </button>
+        </div>
+        <div class="list-sort-row">
+          <span class="list-sort-count">
+            {{ store.filteredNotes.value.length }}
+            {{ store.filteredNotes.value.length === 1 ? 'nota' : 'notas' }}
+          </span>
+          <ThemeSelect
+            :model-value="store.sortMode.value"
+            :options="sortSelectOptions"
+            title="Ordenar notas"
+            @update:model-value="(val) => store.setSortMode(val as SortMode)"
+          />
         </div>
       </header>
 

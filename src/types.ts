@@ -8,6 +8,8 @@ export interface StatusDefinition {
 
 export type EditorMode = 'edit' | 'split' | 'preview'
 
+export type SortMode = 'updated' | 'title' | 'created'
+
 export type ThemeMode =
   | 'light'
   | 'dark'

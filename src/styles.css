@@ -1432,6 +1432,20 @@ select option {
   gap: 5px;
 }
 
+.list-sort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.list-sort-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .template-modal {
   width: min(520px, calc(100vw - 32px));
   background: var(--bg-elevated);
