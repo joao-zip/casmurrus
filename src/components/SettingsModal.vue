@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { Check, Columns2, Download, Eye, Folder, FolderOpen, Keyboard, Minus, PenLine, Plus, RefreshCw, RotateCcw, Tag, Terminal, Trash2, X } from 'lucide-vue-next'
 import type { EditorMode, FontMode, StatusDefinition, ThemeMode } from '../types'
 import { FONT_OPTIONS, THEME_OPTIONS } from '../store/useNotes'
-import { isTauri } from '../lib/storage'
+import { isFsAccessSupported, isTauri } from '../lib/storage'
 
 const props = defineProps<{
   open: boolean
@@ -45,6 +45,7 @@ const customFontDraft = ref(props.customFont)
 const newStatusLabel = ref('')
 const newStatusColor = ref('#C49A6C')
 const desktopMode = isTauri()
+const webFsSupported = !desktopMode && isFsAccessSupported()
 
 const updateStatus = ref<'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'error'>('idle')
 const updateVersion = ref('')
@@ -545,6 +546,33 @@ const shortcuts = [
               </div>
               <p v-if="workspaceError" class="settings-error">{{ workspaceError }}</p>
             </form>
+            <div v-else-if="webFsSupported" class="settings-workspace-form">
+              <div class="settings-path">
+                <Folder :size="15" class="settings-path-icon" />
+                <code>{{ workspaceRoot || 'localStorage (modo navegador)' }}</code>
+              </div>
+              <div class="settings-workspace-actions">
+                <button
+                  type="button"
+                  class="btn-ghost-sm primary"
+                  @click="emit('pick-workspace')"
+                >
+                  <FolderOpen :size="14" />
+                  Escolher pasta do PC…
+                </button>
+                <button
+                  v-if="workspaceRoot"
+                  type="button"
+                  class="btn-ghost-sm"
+                  title="Voltar para o modo navegador (localStorage)"
+                  @click="emit('reset-workspace')"
+                >
+                  <RotateCcw :size="13" />
+                  Desconectar
+                </button>
+              </div>
+              <p v-if="workspaceError" class="settings-error">{{ workspaceError }}</p>
+            </div>
             <div v-else class="settings-path">
               <Folder :size="15" class="settings-path-icon" />
               <code>{{ workspaceRoot || 'localStorage (modo navegador)' }}</code>

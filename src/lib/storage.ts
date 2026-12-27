@@ -1,6 +1,24 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { RawNoteFile, WorkspaceSnapshot } from '../types'
 import { DEMO_WORKSPACE } from './seed'
+import {
+  disconnectLocalDirectory,
+  fsCreateNotebook,
+  fsDeleteNote,
+  fsDeleteNotebook,
+  fsLoadWorkspace,
+  fsMoveNote,
+  fsReadImageAsset,
+  fsRenameNotebook,
+  fsSaveImageAsset,
+  fsSaveNote,
+  hasActiveLocalDirectory,
+  isFsAccessSupported,
+  pickLocalDirectory,
+  restoreLocalDirectory,
+} from './fsAccessStorage'
+
+export { isFsAccessSupported, hasActiveLocalDirectory }
 
 const LS_KEY = 'casmurrus.workspace.v1'
 
@@ -30,6 +48,9 @@ export async function apiLoadWorkspace(): Promise<WorkspaceSnapshot> {
   if (isTauri()) {
     return invoke<WorkspaceSnapshot>('load_workspace')
   }
+  if (await restoreLocalDirectory()) {
+    return fsLoadWorkspace()
+  }
   return readLocalWorkspace()
 }
 
@@ -37,13 +58,17 @@ export async function apiSetWorkspaceDir(path: string): Promise<WorkspaceSnapsho
   if (isTauri()) {
     return invoke<WorkspaceSnapshot>('set_workspace_dir', { path })
   }
-  throw new Error('Escolher pasta local está disponível apenas no app desktop (Tauri).')
+  if (hasActiveLocalDirectory()) {
+    return fsLoadWorkspace()
+  }
+  throw new Error('Selecione uma pasta local pelo botão "Escolher pasta…".')
 }
 
 export async function apiResetWorkspaceDir(): Promise<WorkspaceSnapshot> {
   if (isTauri()) {
     return invoke<WorkspaceSnapshot>('reset_workspace_dir')
   }
+  await disconnectLocalDirectory()
   return readLocalWorkspace()
 }
 
@@ -51,7 +76,7 @@ export async function apiPickWorkspaceDir(): Promise<string | null> {
   if (isTauri()) {
     return invoke<string | null>('pick_workspace_dir')
   }
-  throw new Error('Seletor de pasta nativo disponível apenas no app desktop (Tauri).')
+  return pickLocalDirectory()
 }
 
 export async function apiListSystemFonts(): Promise<string[]> {
@@ -97,10 +122,14 @@ export async function apiSaveImageAsset(
   bytes: Uint8Array,
   ext: string
 ): Promise<string> {
-  const dataBase64 = bytesToBase64(bytes)
   if (isTauri()) {
+    const dataBase64 = bytesToBase64(bytes)
     return invoke<string>('save_image_asset', { dataBase64, ext })
   }
+  if (hasActiveLocalDirectory()) {
+    return fsSaveImageAsset(bytes, ext)
+  }
+  const dataBase64 = bytesToBase64(bytes)
   return `data:${mimeFromExt(ext)};base64,${dataBase64}`
 }
 
@@ -113,6 +142,9 @@ export async function apiReadImageAsset(relPath: string): Promise<string | null>
       return null
     }
   }
+  if (hasActiveLocalDirectory()) {
+    return fsReadImageAsset(relPath)
+  }
   return null
 }
 
@@ -122,6 +154,9 @@ export async function apiRenameNotebook(
 ): Promise<WorkspaceSnapshot> {
   if (isTauri()) {
     return invoke<WorkspaceSnapshot>('rename_notebook', { oldName, newName })
+  }
+  if (hasActiveLocalDirectory()) {
+    return fsRenameNotebook(oldName, newName)
   }
   const ws = readLocalWorkspace()
   const oldClean = oldName.trim().replace(/^\/+|\/+$/g, '')
@@ -156,6 +191,9 @@ export async function apiDeleteNotebook(name: string): Promise<WorkspaceSnapshot
   if (isTauri()) {
     return invoke<WorkspaceSnapshot>('delete_notebook', { name })
   }
+  if (hasActiveLocalDirectory()) {
+    return fsDeleteNotebook(name)
+  }
   const ws = readLocalWorkspace()
   const clean = name.trim().replace(/^\/+|\/+$/g, '')
   ws.notebooks = ws.notebooks.filter(
@@ -171,6 +209,9 @@ export async function apiDeleteNotebook(name: string): Promise<WorkspaceSnapshot
 export async function apiSaveNote(id: string, content: string): Promise<number> {
   if (isTauri()) {
     return invoke<number>('save_note', { id, content })
+  }
+  if (hasActiveLocalDirectory()) {
+    return fsSaveNote(id, content)
   }
   const ws = readLocalWorkspace()
   const now = Date.now()
@@ -193,6 +234,9 @@ export async function apiDeleteNote(id: string): Promise<void> {
   if (isTauri()) {
     return invoke('delete_note', { id })
   }
+  if (hasActiveLocalDirectory()) {
+    return fsDeleteNote(id)
+  }
   const ws = readLocalWorkspace()
   ws.notes = ws.notes.filter((n) => n.id !== id)
   writeLocalWorkspace(ws)
@@ -201,6 +245,9 @@ export async function apiDeleteNote(id: string): Promise<void> {
 export async function apiCreateNotebook(name: string): Promise<string> {
   if (isTauri()) {
     return invoke<string>('create_notebook', { name })
+  }
+  if (hasActiveLocalDirectory()) {
+    return fsCreateNotebook(name)
   }
   const trimmed = name.trim()
   const ws = readLocalWorkspace()
@@ -215,6 +262,9 @@ export async function apiCreateNotebook(name: string): Promise<string> {
 export async function apiMoveNote(oldId: string, newNotebook: string): Promise<RawNoteFile> {
   if (isTauri()) {
     return invoke<RawNoteFile>('move_note', { oldId, newNotebook })
+  }
+  if (hasActiveLocalDirectory()) {
+    return fsMoveNote(oldId, newNotebook)
   }
   const ws = readLocalWorkspace()
   const idx = ws.notes.findIndex((n) => n.id === oldId)
