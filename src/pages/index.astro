@@ -5,6 +5,7 @@ import CasmurrusLogo from '../components/CasmurrusLogo.astro'
 const repoUrl = 'https://github.com/joao-zip/casmurrus'
 const releasesUrl = 'https://github.com/joao-zip/casmurrus/releases'
 const actionsUrl = 'https://github.com/joao-zip/casmurrus/actions'
+const webAppUrl = '/casmurrus/app/'
 
 const themes = [
   { name: 'Casmurrus Claro', colors: ['#F1ECE4', '#FAF8F4', '#6E3B3B'], toggle: 'light' },
@@ -28,7 +29,7 @@ const mcpSnippet = `{
 <Layout>
   <main class="page">
     <div class="dateline">
-      <span>Casmurrus · Versão 1.0</span>
+      <span>Casmurrus · Versão 1.1</span>
       <span>Gratuito e de código aberto</span>
       <button type="button" class="theme-btn" id="theme-toggle" aria-label="Alternar tema">
         Modo escuro
@@ -61,8 +62,11 @@ const mcpSnippet = `{
           O Casmurrus nasceu de uma vontade simples: ter um lugar agradável pra escrever sem pagar mensalidade, sem depender de internet e sem perder o controle do que é seu. Você abre, escreve e fecha — suas anotações ficam salvas ali mesmo, na pasta que você escolher.
         </p>
         <div class="cta-row">
-          <a href={releasesUrl} class="btn btn-primary" target="_blank" rel="noreferrer">
-            Baixar versão 1.0
+          <a href={webAppUrl} class="btn btn-primary">
+            Abrir no navegador
+          </a>
+          <a href={releasesUrl} class="btn btn-outline" target="_blank" rel="noreferrer">
+            Baixar versão 1.1
           </a>
           <a href={repoUrl} class="btn btn-outline" target="_blank" rel="noreferrer">
             Ver no GitHub
@@ -139,6 +143,14 @@ const mcpSnippet = `{
         <span>Computador e celular</span>
       </div>
       <div class="editions">
+        <article class="edition-card">
+          <span class="edition-tag">Navegador</span>
+          <h4>Sem instalar nada</h4>
+          <p>
+            Abra direto no Chrome, Edge, Brave ou Vivaldi e conecte a pasta das suas notas no próprio computador. Nada sai da sua máquina.
+          </p>
+          <a href={webAppUrl}>Abrir no navegador →</a>
+        </article>
         <article class="edition-card">
           <span class="edition-tag">Linux</span>
           <h4>No seu desktop</h4>
