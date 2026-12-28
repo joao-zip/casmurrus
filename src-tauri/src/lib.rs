@@ -694,17 +694,18 @@ fn list_system_fonts() -> Vec<String> {
     Vec::new()
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
     let clamped = factor.clamp(0.8, 1.5);
-    #[cfg(not(target_os = "android"))]
-    {
-        window
-            .set_zoom(clamped)
-            .map_err(|e| format!("Falha ao aplicar zoom: {e}"))?;
-    }
-    #[cfg(target_os = "android")]
-    let _ = (window, clamped);
+    window
+        .set_zoom(clamped)
+        .map_err(|e| format!("Falha ao aplicar zoom: {e}"))
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+fn set_zoom(_factor: f64) -> Result<(), String> {
     Ok(())
 }
 
