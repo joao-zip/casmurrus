@@ -36,6 +36,7 @@ import ThemeSelect, { type SelectOption } from './components/ThemeSelect.vue'
 import NotebookTree from './components/NotebookTree.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import TemplateModal from './components/TemplateModal.vue'
+import OutlinePopover, { type OutlineItem } from './components/OutlinePopover.vue'
 import CasmurrusLogo from './components/CasmurrusLogo.vue'
 import { useNotes } from './store/useNotes'
 import { countTasks, noteSnippet } from './lib/frontmatter'
@@ -301,6 +302,15 @@ const onToggleTask = (index: number) => {
   const updated = toggleTaskCheckboxAtIndex(note.body, index)
   if (updated !== note.body) {
     store.updateActiveBody(updated)
+  }
+}
+
+const onJumpToOutline = (item: OutlineItem) => {
+  if (store.editorMode.value === 'preview' || store.editorMode.value === 'split') {
+    previewRef.value?.scrollToHeading(item.index)
+  }
+  if (store.editorMode.value === 'edit' || store.editorMode.value === 'split') {
+    editorRef.value?.scrollToLine(item.line)
   }
 }
 
@@ -1054,6 +1064,12 @@ onBeforeUnmount(() => {
                 <Eye :size="14" />
               </button>
             </div>
+
+            <OutlinePopover
+              v-if="!isMobile"
+              :content="store.activeNote.value.body"
+              @jump="onJumpToOutline"
+            />
 
             <button
               v-if="!isMobile"

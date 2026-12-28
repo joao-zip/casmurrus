@@ -584,6 +584,16 @@ defineExpose({
     if (!view) return
     openSearchPanel(view)
   },
+  scrollToLine: (lineNumber: number) => {
+    if (!view) return
+    const clamped = Math.max(1, Math.min(view.state.doc.lines, lineNumber))
+    const line = view.state.doc.line(clamped)
+    view.dispatch({
+      selection: { anchor: line.from },
+      effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 24 }),
+    })
+    view.focus()
+  },
   setScrollRatio: (ratio: number) => {
     if (!view) return
     const el = view.scrollDOM

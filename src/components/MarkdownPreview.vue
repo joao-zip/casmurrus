@@ -152,8 +152,19 @@ watch(
   }
 )
 
+const scrollToHeading = (index: number) => {
+  const root = articleEl.value
+  if (!root) return
+  const headings = Array.from(root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+  const target = headings[index]
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
 defineExpose({
   setScrollRatio,
+  scrollToHeading,
 })
 </script>
 
