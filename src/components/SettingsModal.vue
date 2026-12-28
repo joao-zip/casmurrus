@@ -7,6 +7,7 @@ import { isFsAccessSupported, isTauri } from '../lib/storage'
 
 const props = defineProps<{
   open: boolean
+  isMobile?: boolean
   theme: ThemeMode
   fontFamily: FontMode
   customFont: string
@@ -260,7 +261,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section class="settings-section">
+          <section v-if="!isMobile" class="settings-section">
             <h3>Tipografia &amp; Zoom</h3>
             <div class="font-chips">
               <button
@@ -363,7 +364,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section class="settings-section">
+          <section v-if="!isMobile" class="settings-section">
             <h3>Modo de visualização</h3>
             <div class="settings-mode-row">
               <button
@@ -393,7 +394,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section class="settings-section">
+          <section v-if="!isMobile" class="settings-section">
             <h3>Editor</h3>
             <div class="settings-toggle-row">
               <div class="settings-toggle-info">
@@ -510,7 +511,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section class="settings-section">
+          <section v-if="!isMobile" class="settings-section">
             <h3>Workspace local</h3>
             <form v-if="desktopMode" class="settings-workspace-form" @submit.prevent="applyPath">
               <div class="settings-path-row">
@@ -579,7 +580,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section v-if="desktopMode" class="settings-section">
+          <section v-if="desktopMode && !isMobile" class="settings-section">
             <h3>Atualizações</h3>
             <div class="settings-toggle-row">
               <div class="settings-toggle-info">
@@ -627,7 +628,7 @@ const shortcuts = [
             </div>
           </section>
 
-          <section class="settings-section">
+          <section v-if="!isMobile" class="settings-section">
             <h3>
               <Keyboard :size="14" style="vertical-align: -2px; margin-right: 6px" />
               Atalhos

@@ -3036,13 +3036,64 @@ select option {
     padding: 14px 14px;
   }
 
+  .list-sort-row {
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  .btn-todo-sm {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .icon-btn {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
   .editor-topbar {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
-    gap: 6px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 10px;
+    gap: 4px;
+  }
+
+  .editor-title-group {
+    min-width: 0;
   }
 
   .editor-title-input {
-    font-size: 17px;
+    font-size: 16px;
+    min-width: 0;
+  }
+
+  .editor-actions {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .metadata-bar {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 8px 12px;
+  }
+
+  .outline-popover {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: 60dvh;
+  }
+
+  .cm-scroller {
+    padding: 18px 16px 80px !important;
+  }
+
+  .settings-modal,
+  .template-modal {
+    width: calc(100vw - 20px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
   .save-pill {

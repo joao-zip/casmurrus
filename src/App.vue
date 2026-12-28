@@ -194,7 +194,6 @@ const handleResetWorkspace = async () => {
 
 const isMobile = ref(typeof window !== 'undefined' && window.innerWidth < 768)
 const mobileView = ref<'list' | 'note'>('list')
-const quickTaskText = ref('')
 
 const updateIsMobile = () => {
   isMobile.value = window.innerWidth < 768
@@ -252,12 +251,6 @@ const handleCreateMobileTodo = async () => {
   }
   mobileView.value = 'note'
   store.setEditorMode('preview')
-}
-
-const submitQuickTask = () => {
-  if (!quickTaskText.value.trim()) return
-  store.appendTaskToActive(quickTaskText.value)
-  quickTaskText.value = ''
 }
 
 const applyMobileFormat = (
@@ -1011,6 +1004,7 @@ onBeforeUnmount(() => {
             <input
               :value="store.activeNote.value.meta.title"
               class="editor-title-input"
+              :readonly="isMobile && store.editorMode.value === 'preview'"
               placeholder="Título da nota"
               @input="
                 store.updateActiveTitle(
@@ -1066,7 +1060,6 @@ onBeforeUnmount(() => {
             </div>
 
             <OutlinePopover
-              v-if="!isMobile"
               :content="store.activeNote.value.body"
               @jump="onJumpToOutline"
             />
@@ -1110,7 +1103,13 @@ onBeforeUnmount(() => {
           </div>
         </header>
 
-        <div v-show="!store.focusMode.value" class="metadata-bar">
+        <div
+          v-show="
+            !store.focusMode.value &&
+            !(isMobile && store.editorMode.value === 'preview')
+          "
+          class="metadata-bar"
+        >
           <ThemeSelect
             :model-value="store.activeNote.value.notebook"
             :options="notebookOptions"
@@ -1216,28 +1215,6 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <form
-          v-if="isMobile && store.editorMode.value === 'preview'"
-          class="mobile-quick-task"
-          @submit.prevent="submitQuickTask"
-        >
-          <CheckSquare :size="16" class="quick-task-icon" />
-          <input
-            v-model="quickTaskText"
-            type="text"
-            placeholder="Adicionar tarefa..."
-            class="quick-task-input"
-          />
-          <button
-            type="submit"
-            class="btn-primary-sm"
-            :disabled="!quickTaskText.trim()"
-            title="Adicionar tarefa"
-          >
-            <Plus :size="16" />
-          </button>
-        </form>
-
         <div
           v-if="isMobile && store.editorMode.value === 'edit'"
           class="mobile-format-bar"
@@ -1306,6 +1283,7 @@ onBeforeUnmount(() => {
 
     <SettingsModal
       :open="settingsOpen"
+      :is-mobile="isMobile"
       :theme="store.theme.value"
       :font-family="store.fontFamily.value"
       :custom-font="store.customFont.value"

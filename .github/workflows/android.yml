@@ -57,6 +57,9 @@ jobs:
       - name: Generate Android launcher & adaptive icons
         run: npx tauri icon src-tauri/icons/icon.png
 
+      - name: Inject native Android home screen widget
+        run: python3 scripts/inject-android-widget.py
+
       - name: Build Android APK (arm64 debug - ready to install)
         run: npx tauri android build --debug --apk --target aarch64
 
